@@ -1,0 +1,28 @@
+{
+  "name": "massif-central",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-native procedural 3D wilderness inspired by the Monts du Cantal (WebGPU)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "ign": "node tools/ign-to-heightmap.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Attic-Bubble/Massif_Central.git"
+  },
+  "homepage": "https://attic-bubble.github.io/Massif_Central/"
+}

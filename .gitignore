@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.vite/
+# converted elevation data is large and has its own licence/attribution — add deliberately if you want it published
+public/heightmaps/*.f32

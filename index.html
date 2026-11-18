@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Massif Central — Monts du Cantal (WebGPU)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M2 54 L22 20 L32 32 L42 14 L62 54 Z%22 fill=%22%23d6a84e%22/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/ui/style.css" />
+</head>
+<body>
+  <canvas id="gfx" tabindex="0"></canvas>
+
+  <div id="loader">
+    <div class="loader-box">
+      <h1>Massif Central</h1>
+      <p class="sub">Monts du Cantal · procedural WebGPU wilderness</p>
+      <div class="bar"><div id="loader-bar"></div></div>
+      <p id="loader-msg">Starting…</p>
+    </div>
+  </div>
+
+  <div id="start" hidden>
+    <div class="start-box">
+      <h1>Massif Central</h1>
+      <p class="sub">An early autumn morning above the valleys of the Cantal.</p>
+      <table class="keys">
+        <tr><td>Mouse</td><td>look around (click the view to capture the mouse)</td></tr>
+        <tr><td>W A S D</td><td>move</td></tr>
+        <tr><td>E / Space · Q / C</td><td>up · down (flight)</td></tr>
+        <tr><td>Shift</td><td>sprint (×6) · Alt: slow (×0.2)</td></tr>
+        <tr><td>Mouse wheel</td><td>adjust base speed</td></tr>
+        <tr><td>G</td><td>toggle walking / flight</td></tr>
+        <tr><td>Space (walking)</td><td>jump</td></tr>
+        <tr><td>1 – 7</td><td>viewpoints</td></tr>
+        <tr><td>R</td><td>reset camera</td></tr>
+        <tr><td>F1 or ` (backquote)</td><td>show / hide debug panel</td></tr>
+        <tr><td>Esc</td><td>release the mouse</td></tr>
+      </table>
+      <button id="start-btn">Explore</button>
+      <p class="note" id="start-note"></p>
+    </div>
+  </div>
+
+  <div id="error" hidden></div>
+  <div id="debug"></div>
+  <div id="crosshair"></div>
+
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

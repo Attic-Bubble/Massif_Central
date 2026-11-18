@@ -1,0 +1,19 @@
+<!doctype html><html><body><script type="module">
+import { wgsl } from '../src/shaders/index.ts';
+window.__massif = { ready: false };
+const q = new URLSearchParams(location.search);
+const a = await navigator.gpu.requestAdapter(); const d = await a.requestDevice();
+const code = wgsl(q.get('shader'));
+const m = d.createShaderModule({ code });
+const info = await m.getCompilationInfo();
+for (const msg of info.messages) console.log('[wgsl]', msg.type, msg.lineNum, msg.message);
+for (const e of (q.get('entries') || '').split(',')) {
+  const t = performance.now();
+  try {
+    const [vs, fs, nt] = e.split(':');
+    if (vs) await d.createRenderPipelineAsync({ layout: 'auto', fragment: fs ? { module: m, entryPoint: fs, targets: Array.from({ length: Number(nt || 1) }, () => ({ format: nt ? 'rgba8unorm' : 'rgba16float' })) } : undefined, vertex: { module: m, entryPoint: vs, buffers: vs === 'vs_mesh' || vs === 'vs_bake' ? [{ arrayStride: 24, attributes: [{shaderLocation:0,offset:0,format:'float32x3'},{shaderLocation:1,offset:12,format:'snorm8x4'},{shaderLocation:2,offset:16,format:'unorm16x2'},{shaderLocation:3,offset:20,format:'unorm8x4'}] }] : [] }, primitive: {}, depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'less' } });
+    console.log('[compile]', e, (performance.now() - t).toFixed(0), 'ms');
+  } catch (err) { console.log('[compile] FAIL', e, String(err)); }
+}
+window.__massif.ready = true;
+</script></body></html>
