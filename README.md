@@ -33,6 +33,7 @@ medium/high presets with MSAA off and reduced resolution. On real hardware with 
 - [Performance and quality presets](#performance-and-quality-presets)
 - [Implemented vs. planned](#implemented-vs-planned)
 - [Real elevation data (IGN)](#real-elevation-data-ign)
+- [Estive au Lioran (ASCII side game)](#estive-au-lioran-ascii-side-game)
 - [Publishing on GitHub Pages](#publishing-on-github-pages)
 - [Development tools](#development-tools)
 - [License](#license)
@@ -259,6 +260,45 @@ Etalab Open Licence 2.0 from [geoservices.ign.fr](https://geoservices.ign.fr/rge
 The converter and loader were tested end to end with a synthetic ASC tile; they have not been run on real IGN
 tiles in this environment (no network access to IGN). The `.f32` files are git-ignored by default because they
 are large; keep the "© IGN" attribution if you publish them.
+
+## Estive au Lioran (ASCII side game)
+
+**▶ Play: <https://attic-bubble.github.io/Massif_Central/estive/>** (any browser with WebGL 2, desktop or phone)
+
+![Estive au Lioran](docs/screenshots/estive.jpg)
+
+A small companion game set in the same Monts du Cantal: a summer day on the pastures above Le Lioran, seen
+through an isometric camera and drawn entirely in text characters. You play a Salers cow. Graze the yellow
+gentians, hunt for cèpes in the woods, splash through the brooks, and climb anything but the trees: dry-stone
+walls, burons, chalets, boulders, parked cars, even the chairlift pylons. A backflip near the herd sets them
+mooing; near the hikers on the paths it gets you photographed. Each day lasts four minutes, has four challenges,
+and the best score is kept in the browser.
+
+It is one self-contained file, `public/estive/index.html`, with no build step and no dependencies other than
+the JetBrains Mono web font. Vite copies it unchanged to `dist/estive/`, so it deploys with the main site. It
+shares no code with the WebGPU landscape. With `npm run dev` it is at `http://localhost:5173/estive/index.html`.
+
+How it is drawn (WebGL 2, three passes):
+
+1. **Scene**: an orthographic ray march of signed distance fields (terrain with its road, river, brooks and
+   paths baked into two textures; trees, gentians, cèpes, walls, buildings, the chairlift, cows, cars, hikers)
+   into a G-buffer with 2 × 3 samples for every character cell: colour, light, material and depth.
+2. **Cells**: each cell becomes one glyph. A jump in depth becomes a stroke along the edge (`| - / \ _`);
+   otherwise each material has its own marks (grass tufts that thicken in the sun, curls on the coat, `~` and
+   strokes along the current for running water, a dotted line for the paths), and anything else gets the glyph
+   whose ink, measured from the real font, best matches the light across the six samples.
+3. **Screen**: the glyphs are drawn from a font atlas, tinted, with a glow so bright characters bleed light.
+
+| Input | Action |
+|---|---|
+| arrows / `W` `A` `S` `D` | walk; tap a direction twice to gallop |
+| `Space` | jump; again in the air for a backflip |
+| `M` | moo (the herd answers, hikers say bonjour) |
+| walk into something | climb it (anything but trees) |
+| `Q` `E` · `R` `F` · `Z` `X` | turn · tilt · zoom the view (also on buttons in the controls card) |
+| `+` `−` | finer or coarser characters |
+| `H` · `B` · `P` | show/hide the controls card · sound · pause |
+| touch | stick to walk, `JUMP` (twice for a backflip), `MOO` |
 
 ## Publishing on GitHub Pages
 
