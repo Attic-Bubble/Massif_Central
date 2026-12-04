@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cantal Rally</title>
+<meta name="rally-score-endpoint" content="">
 <style>
 :root{color-scheme:dark;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#e3e5bf;background:#10150f;--lime:#e0e69a;--muted:#a9b19a}
 *{box-sizing:border-box}
@@ -39,6 +40,19 @@ input[type=range]{width:100%;margin:1px 0;accent-color:var(--lime)}
 .menu-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 button:disabled{opacity:.47;cursor:default}
 #menu-note{min-height:1.4em}
+#leaderboard{width:min(520px,calc(100vw - 28px))}
+#leaderboard h2{margin-bottom:6px}
+.board-list{max-height:calc(5 * 2.45rem);overflow-y:auto;overscroll-behavior:contain;
+  margin:.7rem 0;padding:0;list-style:none;scrollbar-color:#87936c #222d20}
+.board-list li{height:2.45rem;display:grid;grid-template-columns:2ch minmax(0,1fr) auto;align-items:center;
+  gap:.65rem;padding:0 .45rem;border-bottom:1px solid #53614c}
+.board-list .leader{color:var(--lime)}
+.board-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-time{font-variant-numeric:tabular-nums;color:#f5f2d7;white-space:nowrap}
+#score-name{width:100%;padding:8px;font:inherit;color:#e3e5bf;background:#222d20;border:1px solid #718069;border-radius:4px}
+#score-form{margin-top:16px;border-top:1px solid #53614c;padding-top:10px}
+#score-form[hidden]{display:none}
+#score-message{min-height:1.4em;margin-top:.4rem}
 </style>
 </head>
 <body>
@@ -59,6 +73,7 @@ button:disabled{opacity:.47;cursor:default}
         <output id="zoom-value" for="zoom">29</output></label>
       <button id="pause" aria-haspopup="dialog">Esc · Pause</button>
       <button id="sound" aria-pressed="false">M · Sound off</button>
+      <button id="scores" aria-haspopup="dialog">L · Scores</button>
       <button id="reset">R · Restart</button>
       <small class="keys">WASD / arrows · Space handbrake</small>
     </div>
@@ -81,6 +96,7 @@ button:disabled{opacity:.47;cursor:default}
       <option value="beach">Beach · Tide Loop</option>
       <option value="desert">Desert · Red Mesa</option>
       <option value="japan">Japan · Cedar Pass</option>
+      <option value="ice">Ice · North Pole Dash</option>
     </select>
   </label>
   <label>Car
@@ -99,6 +115,30 @@ button:disabled{opacity:.47;cursor:default}
     <button id="resume" autofocus>Resume</button>
     <button id="new-race">Start new race</button>
   </div>
+</dialog>
+<dialog id="leaderboard" aria-labelledby="score-title">
+  <h2 id="score-title">Lap records</h2>
+  <p id="score-scope" class="muted">This browser</p>
+  <label>Circuit
+    <select id="score-track">
+      <option value="cantal">Cantal · Circuit des Estives</option>
+      <option value="jungle">Jungle · Canopy Loop</option>
+      <option value="beach">Beach · Tide Loop</option>
+      <option value="desert">Desert · Red Mesa</option>
+      <option value="japan">Japan · Cedar Pass</option>
+      <option value="ice">Ice · North Pole Dash</option>
+    </select>
+  </label>
+  <ol id="score-list" class="board-list" tabindex="0" aria-label="Fastest laps by driver"></ol>
+  <p id="score-message" class="muted" aria-live="polite"></p>
+  <form id="score-form" hidden>
+    <p id="score-candidate"></p>
+    <label>Nickname
+      <input id="score-name" name="nickname" minlength="2" maxlength="20" required autocomplete="nickname">
+    </label>
+    <button id="score-save" type="submit">Save lap</button>
+  </form>
+  <div class="menu-actions"><button id="score-close" type="button">Close</button></div>
 </dialog>
 <script>
 'use strict';
@@ -120,6 +160,15 @@ const speedLabel = document.getElementById('speed');
 const status = document.getElementById('status');
 const cameraButton = document.getElementById('camera');
 const soundButton = document.getElementById('sound');
+const scoreDialog=document.getElementById('leaderboard');
+const scoreTrack=document.getElementById('score-track');
+const scoreList=document.getElementById('score-list');
+const scoreScope=document.getElementById('score-scope');
+const scoreMessage=document.getElementById('score-message');
+const scoreForm=document.getElementById('score-form');
+const scoreName=document.getElementById('score-name');
+const scoreSave=document.getElementById('score-save');
+const scoreCandidate=document.getElementById('score-candidate');
 const zoomSlider = document.getElementById('zoom');
 const zoomValue = document.getElementById('zoom-value');
 const zoomReadout = document.getElementById('zoom-readout');
@@ -165,7 +214,12 @@ const maps={
   japan:{name:'Cedar Pass',seed:755,base:'#3d4c37',terrain:[.8,1.21,.79,7],
     road:['#716f61','#8c8a7c','#6e6c63','#727367','#969583','#716f61'],ruts:'#55574f',trees:'cedar',
     anchors:[[-36,-30],[-9,-31],[21,-36],[44,-28],[53,-15],[46,-3],[26,0],[24,-10],[12,-12],
-      [7,2],[20,12],[44,16],[49,30],[27,42],[0,40],[-24,32],[-43,21],[-50,-3]]}
+      [7,2],[20,12],[44,16],[49,30],[27,42],[0,40],[-24,32],[-43,21],[-50,-3]]},
+  ice:{name:'North Pole Dash',seed:121225,base:'#426d8e',terrain:[1.55,1.94,2.32,4],
+    road:['#6598b0','#83b5c8','#5f9ab6','#6caac5','#8cbed0','#6192a9'],ruts:'#47789a',trees:'snowfir',
+    anchors:[[-43,-27],[-21,-34],[4,-33],[29,-28],[43,-17],[46,-4],[38,6],[24,9],[15,17],
+      [19,28],[33,33],[43,45],[18,55],[-7,45],[-28,39],[-45,27],[-52,6],[-52,-12]]}
+
 };
 const cars={
   twingo:{name:'Twingo I',length:1,body:['#32bfab','#218a7d','#65d9c2','#50c9ad','#8cddc6'],
@@ -199,7 +253,9 @@ const wildlife={
   jungle:[['tapir',8,8],['macaw',7,-8],['macaw',66,-7],['tapir',146,9],['macaw',185,-7.2]],
   beach:[['gull',3,-7],['crab',5,-7],['crab',18,-8.2],['gull',61,-8],['gull',151,9],['crab',178,-6.8]],
   desert:[['horse',8,12],['horse',13,12],['rabbit',12,-8],['rabbit',108,-8],['rabbit',173,8]],
-  japan:[['deer',5,-8.5],['deer',10,8.4],['deer',124,-9.6],['deer',178,8.7]]
+  japan:[['deer',5,-8.5],['deer',10,8.4],['deer',124,-9.6],['deer',178,8.7]],
+  ice:[['penguin',3,6.6],['penguin',5,8.2],['penguin',7,7.2],['penguin',104,-7.2],
+    ['penguin',108,-8.1],['polarBear',18,-12],['polarBear',148,10.3]]
 };
 const solidShapes={
   buron:[2.42,1.56],wall:[.90,.36],machiya:[3.48,2.1],pagoda:[2.8,2.38],
@@ -207,9 +263,10 @@ const solidShapes={
   lifeguard:[1.65,1.18],torii:[.23,1.64],windpump:[.66,.58],
   tree:[.27,.27],cedar:[.29,.29],palm:[.36,.34],cherry:[.36,.36],canopy:[.41,.4],
   crate:[.47,.47],barrel:[.38,.38],parasol:[.27,.27],lantern:[.29,.29],
-  fence:[.53,.39],marker:[.23,.23]
+  fence:[.53,.39],marker:[.23,.23],igloo:[2.66,2.31],sleigh:[2.23,1.2],snowfir:[.33,.33],
+  gift:[.38,.37],candy:[.18,.18]
 };
-const breakableTypes=new Set(['crate','barrel','parasol','lantern','fence','marker']);
+const breakableTypes=new Set(['crate','barrel','parasol','lantern','fence','marker','gift','candy']);
 let colliders=[], debris=[], roadsideActors=[], splashes=[];
 const animalContact={
   cow:{radius:.66,kick:4.7,label:'Cow headbutt'},
@@ -218,13 +275,17 @@ const animalContact={
   deer:{radius:.48,kick:3.6,label:'Deer kick'},
   horse:{radius:.69,kick:5.1,label:'Horse kick'},
   rabbit:{radius:.26,kick:1.55,label:'Rabbit kick'},
-  crab:{radius:.26,kick:1.35,label:'Crab pinch'}
+  crab:{radius:.26,kick:1.35,label:'Crab pinch'},
+  penguin:{radius:.32,kick:1.8,label:'Penguin peck'},
+  polarBear:{radius:.76,kick:5.7,label:'Polar bear shove'}
 };
 
 const cantalGround = (x,z) => 1.8*Math.sin(x*.066)*Math.cos(z*.051)+.65*Math.sin(z*.115+x*.042)
     + 3.8*Math.exp(-((x-17)**2+(z+55)**2)/560) + 4.8*Math.exp(-((x+50)**2+(z-45)**2)/900);
 function ground(x,z){
   if(mapId==='cantal')return cantalGround(x,z);
+  if(mapId==='ice')return .82*Math.sin(x*.09+z*.04)+.58*Math.cos(z*.13)
+    +7.2*Math.exp(-((x-52)**2+(z+51)**2)/640)+5.2*Math.exp(-((x+44)**2+(z-45)**2)/520);
   if(mapId==='beach')return .36*Math.sin(x*.15+z*.13)+.18*Math.cos(z*.27);
   if(mapId==='desert'){
     const ravine=Math.max(0,1-Math.abs(z-canyonLine(x))/9);
@@ -303,6 +364,9 @@ function buildCircuit(){
         color='rgb('+Math.round(mix(34,11,d))+','+Math.round(mix(181,94,d))+','+Math.round(mix(163,169,d))+')';
       }else if(depthFromShore>-5)color='#ad935e';
       else if(Math.hypot(x-volcanoSite.x,z-volcanoSite.z)<17)color='#4b3b38';
+    }else if(mapId==='ice'){
+      const lake=((x-2)/23)**2+((z-2)/17)**2;
+      if(lake<1)color=lake<.75?'#78aabf':'#9bc7d4';
     }else if(mapId==='desert'){
       const ravine=Math.abs(z+2-canyonLine(x+2));
       if(ravine<2.8)color='#355d5e';
@@ -316,7 +380,7 @@ function buildCircuit(){
     const distance=nearest(x,z).distance;
     if(distance<5.7||(mapId==='beach'&&Math.hypot(x-volcanoSite.x,z-volcanoSite.z)<13.4)||(mapId==='cantal'&&x<-20&&x>-55&&z<-16&&z>-43)||(mapId==='beach'&&x<coast(z)+2))continue;
     const forest=(x>24&&z<-28)||(x<-45&&z>13)||(x>42&&z>4)||(z<-47);
-    const treeChance=mapId==='jungle'?.79:mapId==='cantal'?(forest?.63:0):mapId==='japan'?.6:mapId==='beach'?.25:.14;
+    const treeChance=mapId==='jungle'?.79:mapId==='cantal'?(forest?.63:0):mapId==='japan'?.6:mapId==='beach'?.25:mapId==='ice'?(forest?.47:.09):.14;
     if(treeChance>0&&random()<treeChance){
       const spread=random(), tone=random();
       const size=mapId==='beach'?5.0+spread*4.5:mapId==='jungle'?3.4+spread*4.8:1.9+spread*3.8;
@@ -324,7 +388,7 @@ function buildCircuit(){
       prop(type,x,z,{size,tone,angle:type==='tree'?0:tone*TAU});
     }
     else if(random()<.18)prop('rock',x,z,{size:.45+random()*1.05});
-    else if(distance<20&&random()<.44&&mapId!=='desert')prop('flower',x,z,{size:.35+random()*.35});
+    else if(distance<20&&random()<.44&&mapId!=='desert'&&mapId!=='ice')prop('flower',x,z,{size:.35+random()*.35});
   }
   if(mapId==='cantal'){
     prop('buron',-19,-41,{angle:.12});
@@ -377,6 +441,18 @@ function buildCircuit(){
       roadside('idol',i,4.55*side);
     for(const i of [0,5,14,20,45,71,112,178])
       roadside('fern',i,i%2?4.7:-4.7,{size:3.6,tone:.5});
+  }else if(mapId==='ice'){
+    roadside('sleigh',4,-9.3);
+    for(const [i,side] of [[2,1],[9,1],[17,-1],[83,-1],[156,1],[192,-1]])
+      roadside('igloo',i,side*9.4);
+    for(const [i,side,tone] of [[1,-1,0],[6,-1,1],[11,1,1],[16,1,0],[109,-1,0],[155,-1,1]])
+      roadside('elf',i,side*5.2,{tone});
+    for(const [i,side] of [[0,1],[0,-1],[20,1],[22,-1],[62,-1],[131,1],[167,-1],[190,1]])
+      roadside('candy',i,side*4.85);
+    for(const [i,side] of [[1,-1],[3,-1],[5,-1],[7,1],[14,1],[104,-1],[151,1]])
+      roadside('gift',i,side*5.8,{tone:i%2});
+    for(const [i,side] of [[0,1],[7,1],[13,-1],[118,1],[160,-1]])
+      roadside('snowfir',i,side*7.7,{size:5.8,tone:.9});
   }else if(mapId==='desert'){
     roadside('mesa',11,-13,{size:8.5});
     roadside('mesa',33,-16,{size:9.5});
@@ -410,7 +486,7 @@ function buildCircuit(){
     }
   }
   buildColliders();
-  roadsideActors=objects.filter(o=>o.type==='spectator'||animalContact[o.type]);
+  roadsideActors=objects.filter(o=>isPedestrian(o.type)||animalContact[o.type]);
 }
 
 const car={};
@@ -423,7 +499,8 @@ const soundscape={
   jungle:{wind:.067,filter:670,call:'frog',interval:5.7},
   beach:{wind:.099,filter:570,call:'gull',interval:9.1},
   desert:{wind:.067,filter:320,call:'hawk',interval:13.6},
-  japan:{wind:.029,filter:710,call:'bird',interval:8.2}
+  japan:{wind:.029,filter:710,call:'bird',interval:8.2},
+  ice:{wind:.058,filter:430,call:'sleighBells',interval:10.3}
 };
 let audio=null,soundOn=false,callAt=0;
 function makeAudio(){
@@ -481,7 +558,12 @@ function toneSweep(f1,f2,at,duration,volume,type='sine'){
   osc.start(at);osc.stop(at+duration+.01);
 }
 function ambienceCall(kind,at){
-  if(kind==='bell'){
+  if(kind==='sleighBells'){
+    for(const [i,pitch] of [784,988,1175,988].entries()){
+      toneSweep(pitch,pitch*.991,at+i*.19,.28,.036,'triangle');
+      toneSweep(pitch*1.49,pitch*1.45,at+i*.19,.17,.016);
+    }
+  }else if(kind==='bell'){
     toneSweep(582,580,at,.61,.038,'triangle');
     toneSweep(879,872,at,.4,.023);
   }else if(kind==='frog'){
@@ -519,7 +601,10 @@ const animalVoice={
   deer:[[541,337,0,.16,.21,'triangle'],[442,284,.19,.14,.12,'triangle']],
   horse:[[350,741,0,.18,.18,'triangle'],[690,374,.16,.28,.22,'triangle'],[411,295,.35,.21,.10,'sawtooth']],
   rabbit:[[1190,807,0,.16,.16,'triangle'],[1290,940,.13,.12,.08,'sine']],
-  crab:[[740,460,0,.045,.18,'square'],[835,563,.087,.045,.13,'square']]
+  crab:[[740,460,0,.045,.18,'square'],[835,563,.087,.045,.13,'square']],
+  penguin:[[613,329,0,.19,.19,'triangle'],[513,281,.19,.12,.17,'sawtooth']],
+  polarBear:[[104,58,0,.43,.27,'sawtooth'],[140,81,.05,.34,.12,'triangle']],
+  elf:[[523,997,0,.13,.17,'sawtooth'],[913,539,.11,.29,.15,'triangle']]
 };
 function actorSound(type){
   if(!soundOn||!audio)return;
@@ -532,7 +617,7 @@ function actorSound(type){
 function updateAudio(){
   if(!audio||!soundOn)return;
   const {ctx,master,motor,motorFilter,motorGain,air,tires}=audio;
-  const at=ctx.currentTime, playing=!pauseMenu.open&&!document.hidden;
+  const at=ctx.currentTime, playing=!pauseMenu.open&&!scoreDialog.open&&!document.hidden;
   master.gain.setTargetAtTime(playing?.57:0,at,.04);
   if(!playing)return;
   const throttle=down('ArrowUp','KeyW','ArrowDown','KeyS'),speed=car.speed;
@@ -551,6 +636,141 @@ function updateAudio(){
     ambienceCall(profile.call,at);
     callAt=lastTime+profile.interval*(.82+Math.random()*.42);
   }
+}
+const maxScores=100;
+const scoresStore='cantal-rally:scores:v1';
+const nicknameStore='cantal-rally:nickname';
+let scoreRows=[], preferredName='', offeredLap=null, scoreGeneration=0;
+try{
+  scoreRows=JSON.parse(localStorage.getItem(scoresStore)||'[]');
+  preferredName=localStorage.getItem(nicknameStore)||'';
+}catch{}
+if(!Array.isArray(scoreRows))scoreRows=[];
+const scoreService=document.querySelector('meta[name="rally-score-endpoint"]')?.content?.trim()||'';
+const boards=new Map();
+const scoreKey=name=>name.normalize('NFKC').toLowerCase();
+function cleanNickname(raw){
+  const name=raw.trim().normalize('NFKC').replace(/ +/g,' ');
+  return name.length>=2&&name.length<=20&&/^[\p{L}\p{N} _.-]+$/u.test(name)?name:'';
+}
+function recordList(trackId,rows){
+  const fastest=new Map();
+  for(const entry of rows){
+    if(!entry||entry.track!==trackId||!Object.hasOwn(cars,entry.car)||!Number.isSafeInteger(entry.ms)||entry.ms<5000||entry.ms>3600000)continue;
+    const name=typeof entry.name==='string'?cleanNickname(entry.name):'';
+    if(!name)continue;
+    const key=scoreKey(name),previous=fastest.get(key);
+    if(!previous||entry.ms<previous.ms)fastest.set(key,{...entry,name});
+  }
+  return [...fastest.values()].sort((a,b)=>a.ms-b.ms||scoreKey(a.name).localeCompare(scoreKey(b.name))).slice(0,maxScores);
+}
+function saveLocalScore(entry){
+  scoreRows=scoreRows.filter(row=>row&&row.track!==entry.track).concat(recordList(entry.track,[...scoreRows,entry]));
+  preferredName=entry.name;
+  try{
+    localStorage.setItem(scoresStore,JSON.stringify(scoreRows));
+    localStorage.setItem(nicknameStore,preferredName);
+  }catch{}
+}
+function renderScores(trackId,rows,shared){
+  const entries=recordList(trackId,rows);
+  const items=entries.map((entry,i)=>{
+    const row=document.createElement('li');
+    if(i===0)row.className='leader';
+    const rank=document.createElement('span'), name=document.createElement('span'), time=document.createElement('span');
+    rank.textContent=String(i+1);
+    name.textContent=entry.name;name.className='board-name';
+    const car=document.createElement('small');car.textContent=' · '+cars[entry.car].name;
+    name.append(car);
+    time.textContent=format(entry.ms/1000);time.className='board-time';
+    row.append(rank,name,time);
+    return row;
+  });
+  scoreList.replaceChildren(...items);
+  scoreList.scrollTop=0;
+  scoreScope.textContent=shared?'Shared leaderboard':'This browser';
+  scoreMessage.textContent=entries.length>5?'Scroll for more laps.':entries.length?'':'No lap records yet.';
+}
+async function loadScores(){
+  const trackId=scoreTrack.value,generation=++scoreGeneration;
+  if(!scoreService){renderScores(trackId,scoreRows,false);return;}
+  if(boards.has(trackId))renderScores(trackId,boards.get(trackId),true);
+  else scoreMessage.textContent='Loading scores…';
+  try{
+    const url=new URL(scoreService);url.searchParams.set('track',trackId);
+    const response=await fetch(url,{signal:AbortSignal.timeout(6000)});
+    if(!response.ok)throw Error('Score service unavailable');
+    const data=await response.json();
+    if(!Array.isArray(data.records))throw Error('Score data unavailable');
+    boards.set(trackId,data.records);
+    if(generation===scoreGeneration) renderScores(trackId,data.records,true);
+  }catch{
+    if(generation===scoreGeneration){
+      renderScores(trackId,scoreRows,false);
+      scoreMessage.textContent='Shared scores unavailable. Showing this browser.';
+    }
+  }
+}
+function openScores(candidate=null){
+  if(pauseMenu.open||scoreDialog.open)return;
+  offeredLap=candidate;
+  scoreTrack.value=candidate?.track||mapId;
+  scoreTrack.disabled=Boolean(candidate);
+  scoreSave.disabled=false;
+  scoreForm.hidden=!candidate;
+  scoreCandidate.textContent=candidate?'Fastest lap this race · '+format(candidate.ms/1000):'';
+  scoreName.value=preferredName;
+  scoreName.setCustomValidity('');
+  input.clear();accumulator=0;
+  scoreDialog.showModal();
+  if(candidate)scoreName.focus();
+  updateAudio();
+  loadScores();
+}
+function closeScores(){
+  scoreDialog.close();
+  offeredLap=null;
+  input.clear();accumulator=0;previous=null;nextDraw=0;
+  document.activeElement?.blur();
+}
+function offerRaceScore(){
+  if(!race.fastest)return;
+  const ms=Math.round(race.fastest*1000);
+  if(ms<5000||ms>3600000)return;
+  const personal=recordList(mapId,scoreRows).find(row=>scoreKey(row.name)===scoreKey(preferredName));
+  if(!personal||ms<personal.ms)openScores({track:mapId,car:carId,ms});
+}
+async function submitScore(event){
+  event.preventDefault();
+  if(!offeredLap||scoreSave.disabled)return;
+  const name=cleanNickname(scoreName.value);
+  if(!name){
+    scoreName.setCustomValidity('Use 2–20 letters, numbers, spaces, dots, underscores or dashes.');
+    scoreName.reportValidity();
+    return;
+  }
+  const entry={...offeredLap,name};
+  saveLocalScore(entry);
+  scoreForm.hidden=true;scoreTrack.disabled=false;offeredLap=null;
+  scoreList.focus();
+  if(!scoreService){renderScores(entry.track,scoreRows,false);return;}
+  scoreSave.disabled=true;
+  const generation=++scoreGeneration;
+  scoreMessage.textContent='Saving score…';
+  try{
+    const response=await fetch(scoreService,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(entry),signal:AbortSignal.timeout(6000)});
+    if(!response.ok)throw Error('Score rejected');
+    const data=await response.json();
+    if(!Array.isArray(data.records))throw Error('Score data unavailable');
+    boards.set(entry.track,data.records);
+    if(generation===scoreGeneration&&scoreDialog.open)renderScores(entry.track,data.records,true);
+  }catch{
+    if(generation===scoreGeneration&&scoreDialog.open){
+      renderScores(entry.track,scoreRows,false);
+      scoreMessage.textContent='Saved in this browser. Shared score submission failed.';
+    }
+  }finally{scoreSave.disabled=false;}
 }
 function bestKey(){
   return 'cantalRallyBestLap:rounded:'+mapId+':'+carId;
@@ -574,7 +794,7 @@ function reset(){
   const p=track[track.length-5], h=heading(0);
   Object.assign(car,{x:p.x,z:p.z,y:ground(p.x,p.z),angle:Math.atan2(h.z,h.x),vx:0,vz:0,speed:0,
     onRoad:true,slip:0,smokeClock:0,steer:0});
-  Object.assign(race,{started:false,finished:false,lap:0,next:0,time:0,lapStart:0,last:0,best:readBest(),notice:0});
+  Object.assign(race,{started:false,finished:false,lap:0,next:0,time:0,lapStart:0,last:0,fastest:0,best:readBest(),notice:0});
   smoke=[];debris=[];splashes=[];
   for(const o of objects)o.broken=false;
   for(const actor of roadsideActors)actor.reaction=null;
@@ -599,6 +819,7 @@ function gateCheck(fromX,fromZ){
   if(race.next!==0){race.next=(race.next+1)%gates.length;return;}
   if(!race.started){race.started=true;race.next=1;return;}
   race.last=race.time-race.lapStart;
+  race.fastest=race.fastest?Math.min(race.fastest,race.last):race.last;
   race.lapStart=race.time;
   if(!race.best||race.last<race.best){
     race.best=race.last;
@@ -610,6 +831,7 @@ function gateCheck(fromX,fromZ){
   race.notice=2.2;
   race.finished=race.lap===totalLaps;
   if(!race.finished)race.next=1;
+  else offerRaceScore();
 }
 function penetration(collider,x,z,angle){
   const {object,halfX,halfZ,cosine,sine}=collider;
@@ -672,6 +894,7 @@ function personSplash(pose,speed){
       ttl:.5+random()*.85,size:.071+.06*(speed/25),color:red[i%red.length]});
   }
 }
+const isPedestrian=type=>type==='spectator'||type==='elf';
 function collideActors(fromX,fromZ){
   const speed=Math.hypot(car.vx,car.vz);
   if(speed<2.1)return;
@@ -681,7 +904,7 @@ function collideActors(fromX,fromZ){
   for(const actor of roadsideActors){
     if(actor.reaction&&lastTime-actor.reaction.at<2.5)continue;
     if(Math.abs(car.x-actor.x)>6||Math.abs(car.z-actor.z)>6)continue;
-    const pedestrian=actor.type==='spectator';
+    const pedestrian=isPedestrian(actor.type);
     const pose=ambientPose(actor,lastTime);
     const x=pose.x-car.x,z=pose.z-car.z;
     const longitudinal=clamp(x*fx+z*fz,-halfLength,halfLength);
@@ -694,7 +917,7 @@ function collideActors(fromX,fromZ){
     actorSound(actor.type);
     if(pedestrian){
       personSplash(pose,speed);
-      car.hitText='Spectator hit';
+      car.hitText=actor.type==='elf'?'Elf hit':'Spectator hit';
       car.vx*=.91;car.vz*=.91;
     }else{
       car.hitText=animal.label;
@@ -734,11 +957,14 @@ function drive(dt){
   fx=Math.cos(car.angle);fz=Math.sin(car.angle);
   let speed=car.vx*fx+car.vz*fz;
   let sideways=-car.vx*fz+car.vz*fx;
+  const slippery=mapId==='ice';
   const coast=brake?.84:(car.onRoad?.24:.57);
-  speed=(speed+(brake?accelerate*.52:accelerate)*dt)*Math.exp(-coast*dt);
+  const traction=slippery?(accelerate<0?.58:.76):1;
+  speed=(speed+(brake?accelerate*.52:accelerate)*traction*dt)*Math.exp(-coast*dt);
   if(speed>maxSpeed)speed=mix(speed,maxSpeed,1-Math.exp(-3.7*dt));
   speed=clamp(speed,-6.8,25);
-  sideways*=Math.exp(-(brake?1.2:car.onRoad?5.8:4.7)*dt);
+  const grip=slippery?(brake?.53:car.onRoad?2:3.1):(brake?1.2:car.onRoad?5.8:4.7);
+  sideways*=Math.exp(-grip*dt);
   car.vx=fx*speed-fz*sideways;
   car.vz=fz*speed+fx*sideways;
   const fromX=car.x,fromZ=car.z;
@@ -933,7 +1159,7 @@ function ambientPose(o,seconds){
     const duration=Math.max(0,seconds-o.reaction.at);
     const shove=Math.sin(clamp(duration/1.82,0,1)*Math.PI);
     x+=o.reaction.dx*1.14*shove;z+=o.reaction.dz*1.14*shove;
-    if(o.type==='spectator'){
+    if(isPedestrian(o.type)){
       roll=1.49*clamp(duration/.21,0,1)*(1-clamp((duration-1.10)/.68,0,1));
       altitude+=.21*Math.sin(roll);
     }else if(duration<.61){
@@ -1075,11 +1301,113 @@ function drawWestern(o,seconds){
   draw();
 }
 const wildlifeTypes=new Set(['sheep','tapir','gull','macaw','crab','horse','rabbit','deer']);
+const winterProps=new Set(['igloo','sleigh','gift','candy','snowfir']);
+const winterAnimals=new Set(['penguin','polarBear']);
+function drawWinterAnimal(o,seconds){
+  const pose=ambientPose(o,seconds);
+  const {box,face,draw}=model(pose);
+  if(o.type==='penguin'){
+    const soot=['#202c45','#141c36','#293c55','#28354d','#344862'];
+    const cream=['#e6f4f3','#b7d9e3','#e5f1ed','#fcfaf2','#dfe9df'];
+    const step=.08*Math.sin(seconds*4+o.phase);
+    box(-.28,.17,-.28,.31,.89,.28,soot);
+    box(.26,.26,-.176,.352,.74,.176,cream);
+    box(-.21,.79,-.225,.29,1.12,.225,soot);
+    box(.27,.94,-.075,.44,1.022,.075,['#ffb44d']);
+    for(const side of [-1,1]){
+      const z=side*.19;
+      box(-.11+step*side,0,z-.075,.32+step*side,.10,z+.075,['#e7a149']);
+      box(-.32,.29,z*1.85-.035,.13,.67,z*1.85+.035,soot);
+    }
+  }else{
+    const pale=['#bed9e1','#91b4ca','#d4e4e6','#e9f4ed','#edf5f2'];
+    box(-.96,.6,-.52,.88,1.45,.52,pale);
+    box(.66,.79,-.37,1.32,1.42,.37,pale);
+    box(1.13,.91,-.24,1.51,1.24,.24,pale);
+    box(1.49,1.03,-.076,1.55,1.16,.076,['#333f4d']);
+    for(const side of [-1,1]){
+      const z=side*.29,step=.10*Math.sin(o.phase+seconds*3+side*2);
+      box(.71,1.34,z-.09,.94,1.56,z+.09,pale);
+      for(const x of [-.67,.61])box(x-.17+step,0,z-.135,x+.18+step,.86,z+.135,pale);
+    }
+  }
+  draw();
+}
+function drawWinterProp(o,seconds){
+  const {box,face,draw,point}=model(o);
+  const ice=['#9fcbda','#6ea6c4','#b9dce5','#d6e8ed','#e6f1f0'];
+  const red=['#be414a','#832e43','#d34951','#ec6d6c','#f48f85'];
+  const yellow=['#eab953','#b98b42','#f1cb69','#ffde89','#ffe4a0'];
+  if(o.type==='igloo'){
+    const n=14;
+    const rings=[[2.24,0],[2.14,.68],[1.81,1.32],[1.26,1.84],[.53,2.13]];
+    const tiers=rings.map(([r,y])=>Array.from({length:n},(_,i)=>{
+      const a=i*TAU/n;return [Math.cos(a)*r,y,Math.sin(a)*r];
+    }));
+    for(let i=0;i<tiers.length-1;i++)
+      for(let j=0;j<n;j++){
+        const next=(j+1)%n;
+        face([tiers[i][j],tiers[i][next],tiers[i+1][next],tiers[i+1][j]],ice[(j+2*i)%5]);
+      }
+    face(tiers.at(-1),ice[4]);
+    box(1.76,.04,-.65,2.69,.99,.65,ice);
+    box(2.64,.045,-.40,2.71,.69,.40,['#507284','#416274']);
+  }else if(o.type==='sleigh'){
+    for(const z of [-.91,.73]){
+      box(-2.2,.06,z,1.95,.18,z+.14,yellow);
+      box(1.8,.11,z,2.2,.35,z+.14,yellow);
+      for(const x of [-1.6,1.04])box(x,.12,z,x+.17,.52,z+.14,yellow);
+    }
+    box(-2.13,.48,-1.05,1.48,.68,1.0,red);
+    box(-1.88,.62,-.91,-1.50,1.64,.91,red);
+    box(-1.79,.61,-.94,1.23,1.13,-.72,red);
+    box(-1.79,.61,.72,1.23,1.13,.94,red);
+    const splinter=[[-.15,.63,-.52],[1.84,.43,-.44],[2.65,.03,-.28],[.39,.36,.19]].map(point);
+    poly(splinter,'#e56f5d');
+    box(-1.5,.67,-.56,-.88,1.06,.56,['#834137']);
+    box(-1.38,1.65,-.13,-1.24,1.79,.04,yellow);
+  }else if(o.type==='gift'){
+    const paper=o.tone?red:['#39936f','#2b695c','#4ab186','#70cea2','#83dab2'];
+    box(-.39,.02,-.35,.39,.61,.35,paper);
+    box(-.066,.028,-.356,.066,.64,.356,yellow);
+    box(-.398,.587,-.057,.398,.64,.057,yellow);
+    box(-.15,.64,-.10,.15,.77,.10,yellow);
+  }else if(o.type==='candy'){
+    for(let i=0;i<8;i++){
+      const y=i*.19;
+      box(-.091,y,-.089,.091,y+.198,.089,i%2?red:ice);
+    }
+    box(-.09,1.45,-.08,.44,1.65,.09,ice);
+    box(.34,1.27,-.09,.51,1.53,.09,red);
+  }else{
+    const h=o.size, branches=['#344b58','#385866','#537278','#456a70'];
+    box(-.21,0,-.17,.21,h*.62,.17,['#786b66']);
+    for(let j=0;j<4;j++){
+      const r=h*(.31-j*.054),y=h*(.26+j*.155);
+      const points=[[-r,y,-r],[r,y,-r],[r,y,r],[-r,y,r]];
+      for(let k=0;k<4;k++){
+        const a=points[k],b=points[(k+1)%4],tip=[0,y+h*.35,0];
+        face([a,b,tip],branches[k]);
+        const high=vertex=>[vertex[0]*.63,vertex[1]+h*.13,vertex[2]*.63];
+        face([high(a),high(b),[0,tip[1]+.025,0]],ice[(k+j)%5],.04);
+        if(o.tone>.72&&((k+j)%2===0)){
+          const [x,y,z]=point([a[0]*.65,a[1]+.08,a[2]*.65]);
+          const lamp=Math.sin(seconds*2.7+j+k)>.2?'#f2bd66':'#e2656f';
+          oval(x,y,z,.099,.085,lamp);
+        }
+      }
+    }
+    if(o.tone>.72)box(-.12,h*1.07,-.12,.12,h*1.29,.12,yellow);
+  }
+  draw();
+}
 function drawObject(o,seconds){
+  if(winterProps.has(o.type)){drawWinterProp(o,seconds);return;}
+  if(winterAnimals.has(o.type)){drawWinterAnimal(o,seconds);return;}
   if(wildlifeTypes.has(o.type)){drawAnimal(o,seconds);return;}
   if(o.type==='volcano'){drawVolcano(o,seconds);return;}
   if(o.type==='saloon'||o.type==='canyon'||o.type==='windpump'){drawWestern(o,seconds);return;}
-  const reacting=o.reaction&&(o.type==='spectator'||o.type==='cow');
+  const reacting=o.reaction&&(isPedestrian(o.type)||o.type==='cow');
   const {face,box,draw,point}=model(reacting?ambientPose(o,seconds):o);
   if(o.type==='crate'||o.type==='barrel'||o.type==='fence'){
     const wood=['#b88257','#795137','#a06d45','#c19767','#d3a772'];
@@ -1249,14 +1577,16 @@ function drawObject(o,seconds){
     for(const x of [-.53,.46])for(const z of [-.24,.24])box(x-.09,0,z-.08,x+.09,.66,z+.08,['#674333']);
     box(.6,.81+bob,-.23,1.16,1.25+bob,.23,['#986140','#714734','#6b482e','#ba8057','#a8734c']);
     for(const side of [-1,1])box(.86,1.19+bob,side*.25-.05,1.02,1.37+bob,side*.25+.05,['#d5bb87']);
-  } else if(o.type==='spectator'){
+  } else if(isPedestrian(o.type)){
     const clothes=[
       ['#b67e53','#a17455','#a17455','#b67e53','#c48859'],
       ['#5bb1bd','#43858f','#4b8a98','#70c1c8','#aad9ca'],
       ['#dc7863','#a95453','#a84e4d','#e08265','#f5a982'],
       ['#957350','#79604c','#745544','#a5865a','#c8ae77']
     ];
-    const coat=clothes[o.tone??(Math.floor(Math.abs(o.x))%3)];
+    const elf=o.type==='elf';
+    const coat=elf?(o.tone?['#c9404b','#923d45','#b74e52','#e46c72','#f19287']:
+      ['#288b65','#23674f','#358769','#49a985','#74c493']):clothes[o.tone??(Math.floor(Math.abs(o.x))%3)];
     for(const z of [-.105,.105])box(-.124,0,z-.071,.124,.58,z+.071,['#50585a']);
     box(-.22,.55,-.21,.22,1.22,.21,coat);
     box(-.145,1.22,-.145,.145,1.52,.145,['#d7a982','#bb886c']);
@@ -1264,7 +1594,13 @@ function drawObject(o,seconds){
     const close=Math.hypot(o.x-car.x,o.z-car.z)<9;
     box(-.10,.64,-.33,.10,1.12,-.21,coat);
     box(-.10,close?1.02:.68,.21,.10,close?1.52+wave*.08:1.14,.33,coat);
-    if(o.tone===3){
+    if(elf){
+      box(-.19,1.47,-.18,.19,1.56,.18,['#f1e4cb']);
+      box(-.15,1.55,-.15,.16,1.73,.14,['#c44450','#8d2a3d']);
+      box(-.065,1.70,-.10,.14,1.86,.058,['#e36768']);
+      box(.071,1.81,-.03,.15,1.92,.048,['#ffffe8']);
+      box(-.23,.53,-.216,.23,.62,.216,['#876044']);
+    }else if(o.tone===3){
       box(-.29,1.46,-.28,.29,1.54,.28,['#b49265']);
       box(-.15,1.52,-.13,.15,1.68,.13,['#c09258']);
     }
@@ -1402,6 +1738,19 @@ function drawPetals(){
     }
   }
 }
+function drawSnow(spanX,spanZ){
+  const radius=Math.min(32,spanX,spanZ);
+  const centerX=Math.floor(camera.x/6),centerZ=Math.floor(camera.z/6);
+  for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){
+    const tileX=centerX+i,tileZ=centerZ+j;
+    const phase=Math.sin(tileX*23.7+tileZ*17.9)*.5+.5;
+    const life=(lastTime*(.27+phase*.23)+phase*11)%1;
+    const x=tileX*6+phase*6+life*3.1,z=tileZ*6+life*2+Math.cos(6*phase)*2;
+    if(Math.abs(x-camera.x)>radius||Math.abs(z-camera.z)>radius)continue;
+    const y=ground(x,z)+1+9*(1-life);
+    oval(x,y,z,.05+phase*.025,.069,'rgba(239,250,255,'+(.34+phase*.43)+')');
+  }
+}
 function drawTerrain(){
   const circuit=maps[mapId];
   scene.fillStyle=circuit.base;scene.fillRect(0,0,raster.width,raster.height);
@@ -1454,6 +1803,7 @@ function drawTerrain(){
     oval(p.x,ground(p.x,p.z)+.29+1.35*f,p.z,.23+1.22*f,.16+.51*f,'rgba('+tint+','+(.50*(1-f))+')');
   }
   if(mapId==='japan')drawPetals();
+  if(mapId==='ice')drawSnow(spanX,spanZ);
   for(const p of debris)oval(p.x,p.y,p.z,p.size||.12,p.size? p.size*.71:.08,p.color);
   if(mapId==='jungle')drawHeadlights();
   if(obscured)drawCarOutline(watch.outline);
@@ -1591,7 +1941,7 @@ function updateMenu(){
   menuNote.textContent=changed?'Starting a new race resets the current lap.':'';
 }
 function openPause(){
-  if(pauseMenu.open)return;
+  if(pauseMenu.open||scoreDialog.open)return;
   input.clear();
   accumulator=0;
   trackSelect.value=mapId;
@@ -1627,6 +1977,10 @@ function applyRace(){
 const drivingKeys=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space']);
 addEventListener('keydown',event=>{
   if(event.altKey||event.metaKey||event.ctrlKey)return;
+  if(scoreDialog.open){
+    if(event.code==='Escape'){event.preventDefault();closeScores();}
+    return;
+  }
   if(event.code==='Escape'){
     event.preventDefault();
     if(!event.repeat){if(pauseMenu.open)closePause();else openPause();}
@@ -1647,12 +2001,19 @@ addEventListener('keydown',event=>{
   if(event.repeat)return;
   if(event.code==='KeyC')toggleCamera();
   if(event.code==='KeyM')toggleSound();
+  if(event.code==='KeyL')openScores();
   if(event.code==='KeyR')reset();
 });
 addEventListener('keyup',event=>input.delete(event.code));
 addEventListener('blur',()=>input.clear());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)input.clear();updateAudio();});
 document.getElementById('pause').addEventListener('click',openPause);
+document.getElementById('scores').addEventListener('click',()=>openScores());
+document.getElementById('score-close').addEventListener('click',closeScores);
+scoreDialog.addEventListener('cancel',event=>{event.preventDefault();closeScores();});
+scoreTrack.addEventListener('change',loadScores);
+scoreForm.addEventListener('submit',submitScore);
+scoreName.addEventListener('input',()=>scoreName.setCustomValidity(''));
 pauseMenu.addEventListener('cancel',event=>{event.preventDefault();closePause();});
 trackSelect.addEventListener('change',updateMenu);
 carSelect.addEventListener('change',updateMenu);
@@ -1678,13 +2039,17 @@ resize();
 function frame(now){
   const dt=previous===null?0:Math.min((now-previous)/1000,.10);
   previous=now;
-  if(!pauseMenu.open){
+  const paused=pauseMenu.open||scoreDialog.open;
+  if(!paused){
     lastTime+=dt;
     accumulator+=dt;
-    while(accumulator>=1/120){drive(1/120);advanceCamera(1/120);accumulator-=1/120;}
+    while(accumulator>=1/120&&!scoreDialog.open){
+      accumulator-=1/120;
+      drive(1/120);advanceCamera(1/120);
+    }
   }
   if(now>=nextDraw){
-    nextDraw=pauseMenu.open?Infinity:now+28;
+    nextDraw=pauseMenu.open||scoreDialog.open?Infinity:now+28;
     sx=Math.cos(camera.yaw);sz=Math.sin(camera.yaw);
     drawTerrain();glyphPass();drawMap();updateHUD();updateAudio();
   }
