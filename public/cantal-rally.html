@@ -194,31 +194,30 @@ function random() {
   return seed / 4294967296;
 }
 
-const cantalAnchors = [[-31,-24],[-6,-31],[16,-30],[35,-24],[41,-10],[34,1],[18,1],[10,12],
-  [20,23],[34,19],[47,34],[28,47],[5,41],[-15,33],[-33,34],[-43,22],[-47,1],[-45,-13]];
 const maps={
-  cantal:{name:'Circuit des Estives',anchors:cantalAnchors,seed:193,base:'#344b2e',terrain:[.74,1.28,.51,7],
+  cantal:{name:'Circuit des Estives',anchors:[[-32,-24],[-16,-30],[3,-31],[23,-29],[42,-25],[51,-12],[49,5],[37,15],[19,18],
+      [3,15],[-9,21],[-3,33],[14,42],[12,56],[-8,59],[-35,44],[-52,22],[-54,-3]],seed:193,base:'#344b2e',terrain:[.74,1.28,.51,7],
     road:['#7a6e48','#9c8460','#8c7555','#927959','#a28a63','#77694b'],ruts:'#806a52',trees:'tree'},
   jungle:{name:'Canopy Loop',seed:2141,base:'#28483a',terrain:[.54,1.46,.86,6],
     road:['#6d5640','#896947','#77543e','#805d43','#93764d','#695740'],ruts:'#604b38',trees:'canopy',
-    anchors:[[-42,-25],[-19,-32],[7,-30],[35,-26],[44,-11],[37,6],[22,4],[12,-3],[-1,0],
-      [-1,15],[26,20],[42,30],[30,43],[0,41],[-22,36],[-41,28],[-49,9],[-52,-10]]},
+    anchors:[[2.4,-20.0],[10.4,-16.0],[22.4,-22.4],[34.4,-19.2],[40.0,-6.4],[32.0,3.2],[20.0,4.8],[12.8,14.4],[16.8,28.0],
+      [7.2,36.0],[-5.6,31.2],[-15.2,19.2],[-36.0,16.8],[-43.2,0.0],[-36.0,-20.0],[-29.6,-32.0],[-16.0,-34.4],[-3.2,-28.8]]},
   beach:{name:'Tide Loop',seed:569,base:'#1a8ca8',terrain:[1.96,1.61,.91,9],
     road:['#aa9263','#beaa7e','#a49879','#b1a283','#bfae83','#aa9263'],ruts:'#978264',trees:'palm',
-    anchors:[[-43,-26],[-21,-29],[5,-26],[31,-23],[47,-13],[57,8],[42,26],[22,32],[3,28],
-      [-13,25],[-26,31],[-42,30],[-55,20],[-56,6],[-58,-3],[-57,-13],[-53,-21],[-49,-24]]},
+    anchors:[[-53,9],[-52,-7],[-52,-21],[-52,-30],[-51,-36],[-42,-51],[-27,-55],[-10,-48],[1,-35],
+      [3,-19],[1,0],[4,20],[2,39],[-8,53],[-22,58],[-38,53],[-50,39],[-53,23]]},
   desert:{name:'Red Mesa',seed:441,base:'#874f36',terrain:[1.82,.91,.56,6],
     road:['#745a47','#a28061','#99765a','#a58161','#b48d62','#926951'],ruts:'#7e5c4c',trees:'cactus',
-    anchors:[[-41,-28],[-15,-39],[14,-39],[42,-31],[57,-13],[46,-2],[27,-5],[10,2],[16,15],
-      [40,14],[54,29],[32,43],[4,43],[-19,38],[-39,32],[-50,18],[-48,1],[-48,-14]]},
+    anchors:[[-49,-24],[-32,-32],[-13,-34],[8,-35],[30,-36],[50,-37],[63,-32],[67,-22],[61,-9],
+      [47,7],[33,24],[19,41],[4,55],[-10,57],[-22,46],[-32,28],[-43,9],[-53,-7]]},
   japan:{name:'Cedar Pass',seed:755,base:'#3d4c37',terrain:[.8,1.21,.79,7],
     road:['#716f61','#8c8a7c','#6e6c63','#727367','#969583','#716f61'],ruts:'#55574f',trees:'cedar',
-    anchors:[[-36,-30],[-9,-31],[21,-36],[44,-28],[53,-15],[46,-3],[26,0],[24,-10],[12,-12],
-      [7,2],[20,12],[44,16],[49,30],[27,42],[0,40],[-24,32],[-43,21],[-50,-3]]},
-  ice:{name:'North Pole Dash',seed:121225,base:'#426d8e',terrain:[1.55,1.94,2.32,4],
-    road:['#6598b0','#83b5c8','#5f9ab6','#6caac5','#8cbed0','#6192a9'],ruts:'#47789a',trees:'snowfir',
-    anchors:[[-43,-27],[-21,-34],[4,-33],[29,-28],[43,-17],[46,-4],[38,6],[24,9],[15,17],
-      [19,28],[33,33],[43,45],[18,55],[-7,45],[-28,39],[-45,27],[-52,6],[-52,-12]]}
+    anchors:[[44,-14],[17,-17],[7,-5],[18,6],[42,0],[54,11],[47,26],[23,34],[-2,42],
+      [-24,45],[-46,29],[-52,-6],[-40,-37],[-20,-44],[4,-42],[28,-43],[49,-37],[54,-23]]},
+  ice:{name:'North Pole Dash',seed:121225,base:'#afd7e4',terrain:[2.64,3.54,4.14,13],
+    road:['#4bafcb','#8ed8eb','#54bcda','#65c7e4','#92e0ed','#51b6d2'],ruts:'#329ebc',trees:'snowfir',
+    anchors:[[52,36],[42,53],[22,57],[1,54],[-24,58],[-46,46],[-47,25],[-32,10],[-45,-6],
+      [-46,-30],[-24,-39],[-6,-39],[19,-40],[43,-32],[49,-15],[37,-4],[29,7],[45,22]]}
 
 };
 const cars={
@@ -244,9 +243,29 @@ function makeTrack(anchors){
     });
   });
 }
-const gates = [0,36,72,108,144,180];
+let gates=[];
+let minimapFrame={x:0,z:0,scale:1};
+function placeTimingGates(points){
+  const distances=[0];
+  for(let i=0;i<points.length;i++){
+    const a=points[i],b=points[(i+1)%points.length];
+    distances.push(distances[i]+Math.hypot(b.x-a.x,b.z-a.z));
+  }
+  const lapDistance=distances.at(-1);
+  let sample=0;
+  return Array.from({length:6},(_,i)=>{
+    const target=lapDistance*i/6;
+    while(distances[sample+1]<target)sample++;
+    return target-distances[sample] < distances[sample+1]-target ? sample:sample+1;
+  });
+}
+function frameMinimap(points){
+  const xs=points.map(point=>point.x),zs=points.map(point=>point.z);
+  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+  return {x:(x0+x1)/2,z:(z0+z1)/2,scale:Math.min(136/(x1-x0),96/(z1-z0))};
+}
 const trackHalfWidth = 3.35;
-const volcanoSite={x:-26,z:-49,radius:12.5};
+const volcanoSite={x:-25,z:2,radius:12.5};
 const canyonLine=x=>-55+3*Math.sin(x*.107)+2*Math.cos(x*.17);
 const wildlife={
   cantal:[['sheep',4,9],['sheep',8,10.7],['sheep',94,-9],['sheep',146,8]],
@@ -349,6 +368,8 @@ function buildCircuit(){
   const circuit=maps[mapId];
   seed=circuit.seed;
   track=makeTrack(circuit.anchors);
+  gates=placeTimingGates(track);
+  minimapFrame=frameMinimap(track);
   road=track.map((_,i)=>[-3.72,-3.35,-1.8,0,1.8,3.35,3.72].map(v=>edge(i,v)));
   patches=[];objects=[];
   for(let z=-100;z<104;z+=4)for(let x=-108;x<108;x+=4){
@@ -356,7 +377,7 @@ function buildCircuit(){
     const base=57+(noise-.5)*5+9*Math.sin(x*.12+z*.09)+6*Math.cos(x*.17-z*.05);
     const shade=clamp((ground(x+4,z)-ground(x,z))*7,-9,9);
     const [r,g,b,lift]=circuit.terrain;
-    let color='rgb('+Math.round((base+shade)*r)+','+Math.round((base+shade)*g+lift)+','+Math.round((base+shade)*b)+')';
+    let color='rgb('+clamp(Math.round((base+shade)*r),0,255)+','+clamp(Math.round((base+shade)*g+lift),0,255)+','+clamp(Math.round((base+shade)*b),0,255)+')';
     if(mapId==='beach'){
       const depthFromShore=coast(z+2)-(x+2);
       if(depthFromShore>0){
@@ -365,8 +386,8 @@ function buildCircuit(){
       }else if(depthFromShore>-5)color='#ad935e';
       else if(Math.hypot(x-volcanoSite.x,z-volcanoSite.z)<17)color='#4b3b38';
     }else if(mapId==='ice'){
-      const lake=((x-2)/23)**2+((z-2)/17)**2;
-      if(lake<1)color=lake<.75?'#78aabf':'#9bc7d4';
+      const lake=((x-4)/21)**2+((z-13)/20)**2;
+      if(lake<1)color=lake<.76?'#44badb':'#8cdaea';
     }else if(mapId==='desert'){
       const ravine=Math.abs(z+2-canyonLine(x+2));
       if(ravine<2.8)color='#355d5e';
@@ -414,7 +435,7 @@ function buildCircuit(){
   }
   if(mapId==='japan'){
     roadside('torii',8,-7.3);
-    roadside('pagoda',13,-13);
+    roadside('pagoda',13,10);
     roadside('machiya',3,10);
     roadside('machiya',122,11);
     roadside('pagoda',162,12);
@@ -422,13 +443,13 @@ function buildCircuit(){
       roadside('cherry',i,side*6.8,{size:5.7,tone:i%3/3});
     for(const i of [3,7,10,14,100])roadside('lantern',i,-4.65);
   }else if(mapId==='beach'){
-    for(const [x,z] of [[-54,-15],[-53,-25],[-50,-29],[-56,-35],[-52,31],[-52,40],[-60,25],[-33,34]])
+    for(const [x,z] of [[-45,-15],[-42,-25],[-41,-29],[-40,-35],[-44,31],[-39,40],[-45,25],[-34,33]])
       if(nearest(x,z).distance>4.7)prop('palm',x,z,{size:7+random()*2,tone:random(),angle:random()*TAU});
     for(const [i,side,tone] of [[0,-1,0],[4,-1,1],[8,-1,2],[151,1,1],[160,1,0],[186,-1,2]]){
       roadside('parasol',i,side*7.7,{tone});
       roadside('towel',i,side*6.1,{tone});
     }
-    roadside('lifeguard',7,-12);
+    roadside('lifeguard',7,9);
     roadside('lifeguard',155,13);
     prop('volcano',volcanoSite.x,volcanoSite.z,{size:volcanoSite.radius,angle:.28});
     roadside('spectator',7,-7,{tone:2});
@@ -638,7 +659,7 @@ function updateAudio(){
   }
 }
 const maxScores=100;
-const scoresStore='cantal-rally:scores:v1';
+const scoresStore='cantal-rally:scores:v2';
 const nicknameStore='cantal-rally:nickname';
 let scoreRows=[], preferredName='', offeredLap=null, scoreGeneration=0;
 try{
@@ -773,7 +794,7 @@ async function submitScore(event){
   }finally{scoreSave.disabled=false;}
 }
 function bestKey(){
-  return 'cantalRallyBestLap:rounded:'+mapId+':'+carId;
+  return 'cantalRallyBestLap:layout2:'+mapId+':'+carId;
 }
 function readBest(){
   const key=bestKey();
@@ -1335,7 +1356,7 @@ function drawWinterAnimal(o,seconds){
 }
 function drawWinterProp(o,seconds){
   const {box,face,draw,point}=model(o);
-  const ice=['#9fcbda','#6ea6c4','#b9dce5','#d6e8ed','#e6f1f0'];
+  const ice=['#b4dce9','#83b8d5','#c6e7ef','#e1f4f4','#f2fbf9'];
   const red=['#be414a','#832e43','#d34951','#ec6d6c','#f48f85'];
   const yellow=['#eab953','#b98b42','#f1cb69','#ffde89','#ffe4a0'];
   if(o.type==='igloo'){
@@ -1845,9 +1866,10 @@ function glyphPass(){
   const rasterWidth=raster.width;
   const stride=rasterWidth*4;
   const pixels=scene.getImageData(0,0,rasterWidth,raster.height).data;
-  ink.fillStyle='#090e0c';
+  const daylight=mapId==='ice';
+  ink.fillStyle=daylight?'#304557':'#090e0c';
   ink.fillRect(0,0,width,height);
-  ink.globalAlpha=.31;
+  ink.globalAlpha=daylight?.55:.31;
   ink.drawImage(raster,0,0,width,height);
   ink.globalAlpha=1;
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
@@ -1879,8 +1901,8 @@ function glyphPass(){
       if(ramp===solidRamp&&lum>148&&variation%9===0)glyph='*';
       if(lum<48&&variation%3===0)continue;
     }
-    const gain=edge>18?1.67:1.28;
-    const saturation=1.44;
+    const gain=daylight?(edge>18?1.41:1.18):(edge>18?1.67:1.28);
+    const saturation=daylight?1.62:1.44;
     const grade=channel=>clamp(Math.round((((channel-lum)*saturation+lum)*gain-6)/colorStep),0,7);
     const rr=grade(r),gg=grade(g),bb=grade(b);
     if(rr+gg+bb===0)continue;
@@ -1891,14 +1913,14 @@ function glyphPass(){
   }
 }
 function drawMap(){
-  const toMap=(x,z)=>[x*1.26+80,z*1.22+59];
+  const toMap=(x,z)=>[(x-minimapFrame.x)*minimapFrame.scale+80,(z-minimapFrame.z)*minimapFrame.scale+60];
   map.clearRect(0,0,160,120);
   map.beginPath();map.moveTo(...toMap(track[0].x,track[0].z));
   for(const p of track)map.lineTo(...toMap(p.x,p.z));
   map.closePath();map.strokeStyle='#a5a38c';map.lineWidth=2;map.stroke();
   const next=track[gates[race.next]];
   if(!race.finished){map.fillStyle='#f6d579';map.beginPath();map.arc(...toMap(next.x,next.z),4,0,TAU);map.fill();}
-  map.fillStyle='#74eacb';map.beginPath();map.arc(...toMap(car.x,car.z),3,0,TAU);map.fill();
+  map.fillStyle='#74eacb';map.beginPath();map.arc(...toMap(car.x,car.z).map((value,axis)=>clamp(value,4,axis===0?156:116)),3,0,TAU);map.fill();
 }
 function updateHUD(){
   clock.textContent=format(race.time);
