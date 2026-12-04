@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estive au Lioran</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade, a summer day on the high pastures
+   IDEA: an ASCII terminal that happens to show a living mountain
+   PICTURE: the game itself, full screen, drawn live in characters
+   COLOUR and TYPE: black ground; the world's own greens, mahogany cow, gentian yellow; JetBrains Mono only
+   LAYOUT: game edge to edge; HUD top, code panel bottom left, map bottom right, touch pads on phones */
+:root{color-scheme:dark;--ink:#cfd6df;--dim:#7d8898;--gold:#ffd24a;--red:#e8623a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;
+  font:14px/1.4 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;top:0;left:0;right:0;padding:10px 18px;display:flex;justify-content:space-between;gap:16px;pointer-events:none;
+  background:linear-gradient(rgba(0,0,0,.82),rgba(0,0,0,.55) 70%,transparent);
+  font-size:13px;color:var(--dim);text-shadow:0 0 6px #000,0 0 2px #000}
+.hud b{color:var(--ink);font-weight:700}.hud .g{color:var(--gold)}
+#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;transform:translate(-50%,-100%);font-weight:700;font-size:15px;text-shadow:0 0 8px #000;animation:up 1.1s ease-out forwards}
+@keyframes up{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-46px}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none;opacity:.9}}
+.screen{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,.9));padding:20px}
+.card{max-width:640px;width:100%;border:1px solid #2a3442;background:rgba(6,8,12,.92);padding:26px 28px}
+.card h1{margin:0 0 4px;font-size:clamp(26px,5vw,40px);line-height:1.05;color:#fff;letter-spacing:0}
+.card h1 span{color:var(--red)}
+.card p{margin:10px 0;color:var(--dim);font-size:14px}
+.card .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:16px 0;font-size:13px}
+.card .keys kbd{color:var(--ink);font:inherit;white-space:nowrap}
+.card button{font:inherit;font-weight:700;font-size:16px;color:#000;background:var(--gold);border:0;padding:12px 22px;min-height:44px;cursor:pointer;margin-top:6px}
+.card button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.card .big{font-size:clamp(36px,8vw,64px);color:var(--gold);font-weight:700;line-height:1}
+#touch{display:none}
+@media (pointer:coarse){
+  #touch{display:block}
+  #keys{bottom:auto;top:176px;width:200px}
+  #quests{font-size:11px;width:min(300px,calc(100vw - 150px))}
+  .hud{font-size:11px}
+}
+#stick{position:fixed;left:18px;bottom:22px;width:150px;height:150px;border-radius:50%;border:1px solid #3a4656;background:rgba(10,14,20,.35)}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(200,210,225,.25);border:1px solid #6b7a8e}
+#jump{position:fixed;right:22px;bottom:34px;width:92px;height:92px;border-radius:50%;border:1px solid #6b5a1e;background:rgba(255,210,74,.18);color:var(--gold);font:700 15px "JetBrains Mono",monospace}
+#nogl{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#mooB{position:fixed;right:30px;bottom:142px;width:76px;height:48px;border-radius:24px;border:1px solid #7a4a32;background:rgba(232,98,58,.18);color:#f0a080;font:700 14px "JetBrains Mono",monospace}
+#quests{position:fixed;left:14px;top:40px;width:min(340px,calc(100vw - 28px));background:rgba(7,9,13,.82);border-top:1px solid #26303d;padding:7px 11px 8px;font-size:12px;line-height:1.6;pointer-events:none}
+#quests .qt{color:var(--gold);font-weight:700;letter-spacing:.08em;font-size:10.5px;text-transform:uppercase}
+#quests .q{display:flex;justify-content:space-between;gap:12px;color:var(--ink)}
+#quests .q b{color:var(--dim);font-weight:400}
+#quests .q.done{color:#6fa07a}#quests .q.done b{color:#6fa07a}
+#keys{position:fixed;right:14px;bottom:204px;width:250px;background:rgba(7,9,13,.86);border-top:1px solid #26303d;padding:8px 11px 10px;font-size:11.5px;line-height:1.55;color:var(--dim)}
+#keys .kh{display:flex;justify-content:space-between;align-items:center;color:var(--ink);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:10.5px}
+#keys dl{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin:6px 0 0}
+#keys dt{color:var(--ink);white-space:nowrap}#keys dd{margin:0}
+#keys .cb{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:7px}
+#keys button{font:inherit;font-size:11px;color:var(--ink);background:#121820;border:1px solid #2a3442;min-height:30px;padding:2px 0;cursor:pointer}
+#keys button:hover{border-color:#4a5a6e}#keys button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#keys .kh button{min-height:26px;font-size:10.5px;text-transform:none;letter-spacing:0;padding:2px 8px}
+#keys.min dl,#keys.min .cb{display:none}
+@media (max-height:760px){#keys dl{font-size:10.5px;line-height:1.45}}
+
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Estive au Lioran, a game drawn in ASCII characters"></canvas>
+<div class="hud" aria-live="polite">
+  <div id="hudL">gentians <b class="g" id="hG">0</b> &nbsp; cèpes <b id="hM">0</b> &nbsp; score <b id="hS">0</b> &nbsp; <span id="hC"></span> &nbsp; alt <b id="hA">0</b> m</div>
+  <div id="hudR"><b id="hT">08:00</b> &nbsp; salers / estive</div>
+</div>
+<div id="pops"></div>
+<section id="quests" aria-label="Today's challenges"><div class="qt">today's challenges</div><div id="qList"></div></section>
+<aside id="keys" aria-label="Controls">
+  <div class="kh"><span>controls</span><button id="kmin" aria-expanded="true" title="Show or hide (H)">H hide</button></div>
+  <dl>
+    <dt>← ↑ ↓ →</dt><dd>walk · ↑↑ gallop</dd>
+    <dt>Space</dt><dd>jump · twice: backflip</dd>
+    <dt>M</dt><dd>moo</dd>
+    <dt>push</dt><dd>climb (not trees)</dd>
+    <dt>Q E</dt><dd>turn the view</dd>
+    <dt>R F</dt><dd>tilt the view</dd>
+    <dt>Z X</dt><dd>zoom</dd>
+    <dt>+ −</dt><dd>character size</dd>
+    <dt>B · P</dt><dd>sound · pause</dd>
+  </dl>
+  <div class="cb" role="group" aria-label="View">
+    <button data-a="rotL" title="Turn left (Q)" aria-label="Turn left">↺</button><button data-a="rotR" title="Turn right (E)" aria-label="Turn right">↻</button>
+    <button data-a="tiltU" title="Steeper (R)" aria-label="Tilt steeper">tilt+</button><button data-a="tiltD" title="Flatter (F)" aria-label="Tilt flatter">tilt−</button>
+    <button data-a="zoomI" title="Zoom in (Z)" aria-label="Zoom in">zoom+</button><button data-a="zoomO" title="Zoom out (X)" aria-label="Zoom out">zoom−</button>
+  </div>
+</aside>
+<div id="touch"><div id="stick"><div id="knob"></div></div><button id="mooB" aria-label="moo">MOO</button><button id="jump" aria-label="jump, twice for a backflip">JUMP</button></div>
+<div class="screen" id="intro">
+  <div class="card">
+    <h1>Estive au <span>Lioran</span></h1>
+    <p>A summer day on the high pastures above Le Lioran. You are a Salers cow. Graze the yellow gentians (quick mouthfuls make a combo), hunt for cèpes in the woods, splash through the brooks and climb anything you like except the trees: walls, burons, parked cars. Backflip near the herd and they moo along; backflip near hikers and they take your picture. Four challenges a day, until sunset.</p>
+    <div class="keys">
+      <kbd>← ↑ ↓ →</kbd><span>walk · tap twice to gallop</span>
+      <kbd>Space</kbd><span>jump · again in the air for a backflip</span>
+      <kbd>M</kbd><span>moo</span>
+      <kbd>Q E · R F · Z X</kbd><span>turn · tilt · zoom the view</span>
+      <kbd>H</kbd><span>show or hide the controls card</span>
+    </div>
+    <button id="go">Start the day</button>
+  </div>
+</div>
+<div class="screen" id="over" hidden>
+  <div class="card">
+    <h1>Sunset over the <span>Plomb</span></h1>
+    <p>The herd heads back to the buron.</p>
+    <div class="big" id="oS">0</div>
+    <p id="oL"></p>
+    <button id="again">Graze another day</button>
+  </div>
+</div>
+<div id="nogl" hidden><p>This game needs WebGL 2, which this browser or device does not offer.</p></div>
+
+<script type="x-shader/x-vertex" id="vs">#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }
+</script>
+
+<script type="x-shader/x-fragment" id="fs-scene">#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+// [scene] every sample of the G-buffer is one orthographic ray: down at the pasture from the isometric camera
+uniform vec2 uSamplePx; uniform vec2 uScreen; uniform float uScale;
+uniform vec3 uCamC, uCamF, uCamR, uCamU;
+uniform float uTime, uDay; uniform vec3 uSun, uSunCol;
+uniform sampler2D uMap, uTrees, uGent;
+uniform float uHalf; uniform float uTreeN, uGentN;
+uniform int uBN; uniform vec4 uBld[16]; uniform vec4 uBldS[16];
+uniform vec4 uLift; uniform int uPN; uniform float uPyl[40]; uniform float uChairPh;
+uniform int uCN; uniform vec4 uCow[14]; uniform vec4 uCowB[14];
+uniform vec4 uCowC[14]; uniform vec3 uPlayer;                                            // cows: backflip angle, climbing pitch
+uniform sampler2D uBrook;                                          // R brook distance, G/B the ripple phase, A trail distance
+uniform int uKN; uniform vec4 uCar[12]; uniform vec4 uCarB[12];    // cars: x, y, z, heading · paint
+uniform int uHN; uniform vec4 uHik[10]; uniform vec4 uHikB[10];    // hikers: x, y, z, heading · stride, walking, jacket, pose
+layout(location=0) out vec4 oCol;
+layout(location=1) out vec4 oGeo;
+
+#define M_GRASS 1.
+#define M_ROCK 2.
+#define M_ROAD 3.
+#define M_WATER 4.
+#define M_WALL 5.
+#define M_FIR 6.
+#define M_BEECH 7.
+#define M_TRUNK 8.
+#define M_GENT 9.
+#define M_GOLD 10.
+#define M_LEAF 11.
+#define M_CHALET 12.
+#define M_BURON 13.
+#define M_ROOF 14.
+#define M_LAUZE 15.
+#define M_STEEL 16.
+#define M_CHAIR 17.
+#define M_COAT 18.
+#define M_BLACK 19.
+#define M_HORN 20.
+#define M_MUZZLE 21.
+#define M_HOOF 22.
+#define M_BOULDER 23.
+#define M_PLAYER 24.
+#define M_EYE 25.
+#define M_BELL 26.
+#define M_FLOWER 27.
+#define M_TUFT 28.
+#define M_TERR 29.
+#define M_MUSH 30.
+#define M_STEM 31.
+#define M_CAR 32.
+#define M_GLASS 33.
+#define M_TYRE 34.
+#define M_SKIN 35.
+#define M_JACKET 36.
+#define M_PANTS 37.
+#define M_PACK 38.
+#define M_TRAIL 39.
+#define M_HAT 40.
+#define M_FLASH 41.
+
+float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y)*q.z); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3. - 2.*f);
+  return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y); }
+float smax(float a, float b, float k){ float h = clamp(.5 + .5*(a - b)/k, 0., 1.); return mix(b, a, h) + k*h*(1. - h); }
+float smin(float a, float b, float k){ float h = clamp(.5 + .5*(b - a)/k, 0., 1.); return mix(b, a, h) - k*h*(1. - h); }
+float sdBox(vec3 p, vec3 b){ vec3 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.); }
+float sdRoundBox(vec3 p, vec3 b, float r){ return sdBox(p, b - r) - r; }
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r){ vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); return length(pa - ba*h) - r; }
+float sdEllipsoid(vec3 p, vec3 r){ float k0 = length(p/r), k1 = length(p/(r*r)); return k0*(k0 - 1.)/max(k1, 1e-4); }
+
+// [terrain] the Alagnon valley winds through the middle; the Plomb du Cantal's dome rises to the north-east,
+// the sharp cone of the Puy Griou to the south-west; the road is cut level and a stream runs beside it
+float baseH(vec2 q){
+  float vx = (q.x + q.y)*.70710678, vz = (q.y - q.x)*.70710678;
+  float ac = vz - 60.*sin(vx/170.) - 25.*sin(vx/63. + 1.);
+  float h = 110.*(1. - exp(-ac*ac/70000.)) + 6.*sin(vx/90.);
+  h += 7.*sin(q.x/41.)*sin(q.y/37.) + 3.5*sin(q.x/17. + q.y/23.) + 1.5*sin(q.x/7.3)*sin(q.y/8.1);
+  vec2 dp = q - vec2(290., 260.);
+  h = smax(h, 150. - .0016*dot(dp, dp), 20.);
+  h = smax(h, 125. - .62*length(q - vec2(-300., -280.)), 15.);
+  return h;
+}
+vec4 mapAt(vec2 q){ vec2 uv = (q + uHalf)/(2.*uHalf);
+  if(uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) return vec4(40., 40., 40., 0.);
+  return textureLod(uMap, uv, 0.); }
+vec4 brookAt(vec2 q){ vec2 uv = (q + uHalf)/(2.*uHalf);
+  if(uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) return vec4(40., 1., 0., 40.);
+  return textureLod(uBrook, uv, 0.); }
+float H(vec2 q, out vec4 m){
+  m = mapAt(q);
+  float h = baseH(q) + m.a*(1. - smoothstep(4., 12., m.b));
+  h -= 1.3*(1. - smoothstep(1.2, 4.5, m.g));
+  return h - .5*(1. - smoothstep(.5, 2., brookAt(q).r))*smoothstep(4., 7., m.b);   // brooks cut a shallow bed
+}
+
+// [forest] firs and beeches stand one to a 5 m cell; a table says which kind, how big and where in the cell
+vec2 treeSDF(vec3 p){
+  vec2 g = (p.xz + uHalf)/5.; vec2 cell = floor(g); vec2 f = (g - cell)*5.;
+  float guard = min(min(f.x, 5. - f.x), min(f.y, 5. - f.y)) + .3;
+  if(cell.x < 0. || cell.y < 0. || cell.x >= uTreeN || cell.y >= uTreeN) return vec2(guard, 0.);
+  vec4 c = texelFetch(uTrees, ivec2(cell), 0);
+  float type = floor(c.r + .01);
+  if(type < .5) return vec2(guard, 0.);
+  // cutaway: trees round the cow, or between her and the camera, show only their trunks
+  vec3 tp = vec3((cell.x + .5)*5. - uHalf + c.g, c.a + 2.5, (cell.y + .5)*5. - uHalf + c.b) - uPlayer;
+  float tw = -dot(tp, uCamF); bool cut = type < 2.5 && ((tw > -1. && length(tp + uCamF*tw) < 3.2) || length(tp.xz) < 5.);
+  float s = .8 + .35*fract(c.r + .001);
+  vec3 q = vec3(f.x - 2.5 - c.g, p.y - c.a, f.y - 2.5 - c.b)/s;
+  vec2 r;
+  if(type < 1.5){
+    r = vec2(sdCapsule(q, vec3(0., -.3, 0.), vec3(0., cut ? .7 : 1.3, 0.), .17), M_TRUNK);
+    if(!cut) for(int i = 0; i < 3; i++){ float fi = float(i); vec3 t = q - vec3(0., .9 + fi*1.55, 0.);
+      float hh = 3. - .55*fi, rr = 1.95 - .45*fi; vec2 w = vec2(length(t.xz), t.y);
+      float dc = max(dot(w - vec2(0., hh), normalize(vec2(hh, rr))), -w.y);
+      if(dc < r.x) r = vec2(dc, M_FIR); }
+  } else if(type < 2.5){
+    r = vec2(sdCapsule(q, vec3(0., -.3, 0.), vec3(0., cut ? .7 : 2.2, 0.), .2), M_TRUNK);
+    float cn = sdEllipsoid(q - vec3(0., 3.3, 0.), vec3(2., 1.75, 2.)) - .12*sin(q.x*3.)*sin(q.z*3. + q.y*2.);
+    if(cn < r.x && !cut) r = vec2(cn, M_BEECH);
+  } else {
+    r = vec2(sdEllipsoid(q - vec3(0., .25, 0.), vec3(1.3, .85, 1.05)) + .06*sin(q.x*5.)*sin(q.z*4.), M_BOULDER);
+  }
+  r.x *= s*.9;
+  if(guard < r.x) return vec2(guard, 0.);
+  return r;
+}
+
+// [gentiane] the great yellow gentian: a tall stem, broad leaves, whorls of yellow flowers; eaten ones vanish
+vec2 gentSDF(vec3 p){
+  vec2 g = (p.xz + uHalf)/4.; vec2 cell = floor(g); vec2 f = (g - cell)*4.;
+  float guard = min(min(f.x, 4. - f.x), min(f.y, 4. - f.y)) + .3;
+  if(cell.x < 0. || cell.y < 0. || cell.x >= uGentN || cell.y >= uGentN) return vec2(guard, 0.);
+  vec4 c = texelFetch(uGent, ivec2(cell), 0);
+  if(c.r < .5) return vec2(guard, 0.);
+  vec3 q = vec3(f.x - 2. - c.g, p.y - c.a, f.y - 2. - c.b);
+  if(c.r > 2.5){                                     // [cepe] a cèpe: a fat pale stem under a brown bun of a cap
+    vec2 r = vec2(sdCapsule(q, vec3(0., .02, 0.), vec3(0., .4, 0.), .17), M_STEM);   // a fine big one, easy to spot
+    float cp = sdEllipsoid(q - vec3(0., .55, 0.), vec3(.48, .25, .48));
+    if(cp < r.x) r = vec2(cp, M_MUSH);
+    return guard < r.x ? vec2(guard, 0.) : r;
+  }
+  float bob = .07*sin(uTime*2.1 + cell.x*1.7 + cell.y*.9);
+  vec2 r = vec2(sdCapsule(q, vec3(0.), vec3(bob, 1.38, 0.), .05), M_LEAF);
+  float lv = min(sdEllipsoid(q - vec3(0., .2, 0.), vec3(.62, .09, .22)), sdEllipsoid(q - vec3(0., .36, 0.), vec3(.2, .09, .55)));
+  lv = min(lv, sdEllipsoid(q - vec3(bob*.45, .6, 0.), vec3(.34, .06, .14)));
+  if(lv < r.x) r = vec2(lv, M_LEAF);
+  float fl = 1e9;
+  for(int w = 0; w < 3; w++){ float y = .78 + float(w)*.25; fl = min(fl, sdEllipsoid(q - vec3(bob*y/1.38, y, 0.), vec3(.21, .1, .21))); }
+  if(fl < r.x) r = vec2(fl, c.r > 1.5 ? M_GOLD : M_GENT);
+  if(guard < r.x) return vec2(guard, 0.);
+  return r;
+}
+
+// [buron] stone burons up on the pastures, chalets down at the station: boxes under pitched roofs
+vec2 bldSDF(vec3 p, int i){
+  vec4 b = uBld[i], s = uBldS[i];
+  vec3 q = p - vec3(b.x, s.w, b.y);
+  float c = cos(b.z), sn = sin(b.z); q.xz = vec2(c*q.x - sn*q.z, sn*q.x + c*q.z);
+  float wall = sdBox(q - vec3(0., s.z*.5, 0.), vec3(s.x, s.z*.5, s.y));
+  float rh = s.x*(b.w > .5 ? .6 : .9);
+  vec3 r = q - vec3(0., s.z, 0.);
+  float roof = max(max(abs(r.z) - s.y - .5, -r.y - .15), (abs(r.x) - (s.x + .6)*(1. - r.y/rh))*.7);
+  vec2 o = vec2(wall, b.w > .5 ? M_BURON : M_CHALET);
+  if(roof < o.x) o = vec2(roof, b.w > .5 ? M_LAUZE : M_ROOF);
+  return o;
+}
+
+// [telesiege] the chairlift: a pylon every span, two cables, chairs creeping up one side and down the other
+vec2 liftSDF(vec3 p){
+  vec2 A = uLift.xy, ab = uLift.zw - uLift.xy; float L = length(ab);
+  vec2 dir = ab/L, nrm = vec2(-dir.y, dir.x);
+  vec2 rel = p.xz - A; float s = dot(rel, dir), l = dot(rel, nrm);
+  float span = L/float(uPN - 1);
+  int k = int(clamp(floor(s/span + .5), 0., float(uPN - 1)));
+  vec2 pb = A + dir*float(k)*span; float py = uPyl[k];
+  vec3 base = vec3(pb.x, py, pb.y);
+  vec2 r = vec2(sdCapsule(p, base, base + vec3(0., 9., 0.), .22), M_STEEL);
+  vec3 n3 = vec3(nrm.x, 0., nrm.y);
+  r.x = min(r.x, sdCapsule(p, base + vec3(0., 9., 0.) - n3*1.5, base + vec3(0., 9., 0.) + n3*1.5, .14));
+  float sc = clamp(s, 0., L);
+  float k0 = min(floor(sc/span), float(uPN - 2)); float tt = sc/span - k0;
+  float yc = mix(uPyl[int(k0)], uPyl[int(k0) + 1], tt) + 8.8 - 4.*tt*(1. - tt)*.8;
+  float N = floor(L/16.);
+  for(int side = 0; side < 2; side++){
+    float sg = side == 0 ? 1. : -1.;
+    float ph = side == 0 ? uChairPh : -uChairPh;
+    float u = s/L*N - ph; float j = floor(u + .5);
+    float cs = (j + ph)/N*L;
+    if(cs < 2. || cs > L - 2.) continue;
+    float ck0 = min(floor(cs/span), float(uPN - 2)); float ct = cs/span - ck0;
+    float cy = mix(uPyl[int(ck0)], uPyl[int(ck0) + 1], ct) + 8.8 - 4.*ct*(1. - ct)*.8;
+    vec2 cp = A + dir*cs + nrm*sg*1.4;
+    vec3 c3 = vec3(cp.x, cy, cp.y);
+    float hang = sdCapsule(p, c3, c3 - vec3(0., 1.9, 0.), .05);
+    vec3 lq = p - (c3 - vec3(0., 2.1, 0.));
+    float seat = sdBox(lq, vec3(.55, .07, .55));
+    float back = sdBox(lq - vec3(0., .35, 0.) + vec3(dir.x, 0., dir.y)*.5*sg, vec3(.55, .35, .06));
+    float ch = min(seat, back);
+    if(hang < r.x) r = vec2(hang, M_STEEL);
+    if(ch < r.x) r = vec2(ch, M_CHAIR);
+  }
+  return r;
+}
+
+// [salers] a Salers cow, 1.40 m at the withers: barrel and belly, hip bones, dewlap, a long face with a pink
+// muzzle, ears and lyre horns, jointed legs, a tail switch and a bell; she walks, tucks her legs to jump, dips to graze
+vec2 cowSDF(vec3 p, vec4 B){
+  float ph = B.x, hd = B.y, wk = min(B.z, 1.), air = step(1.5, B.z);
+  float d = sdEllipsoid(p - vec3(0., 1., -.04), vec3(.35, .37, .9));
+  d = smin(d, sdEllipsoid(p - vec3(0., .9, .02), vec3(.39, .38, .6)), .22);
+  d = smin(d, sdEllipsoid(p - vec3(0., 1.1, .52), vec3(.31, .33, .36)), .14);
+  d = smin(d, sdEllipsoid(p - vec3(0., 1.12, -.6), vec3(.31, .3, .33)), .14);
+  d = smin(d, sdEllipsoid(p - vec3(0., 1.33, .5), vec3(.12, .07, .22)), .1);
+  d = smin(d, length(p - vec3(.2, 1.3, -.56)) - .08, .08);
+  d = smin(d, length(p - vec3(-.2, 1.3, -.56)) - .08, .08);
+  vec2 r = vec2(d, M_COAT);
+  float ud = sdEllipsoid(p - vec3(0., .62, -.42), vec3(.15, .1, .16));
+  if(ud < r.x) r = vec2(ud, M_MUZZLE);
+  vec3 nb = vec3(0., 1.12, .74);
+  vec3 head = mix(vec3(0., 1.2, 1.24), vec3(0., .58, 1.4), hd);
+  r.x = smin(r.x, sdCapsule(p, nb, head - vec3(0., .02, .08), .19), .1);
+  r.x = smin(r.x, sdEllipsoid(p - mix(nb, head, .45) - vec3(0., -.17, 0.), vec3(.07, .17, .2)), .08);
+  vec3 hdir = normalize(mix(vec3(0., -.55, .84), vec3(0., -.97, .24), hd));
+  vec3 hup = vec3(0., hdir.z, -hdir.y);
+  vec3 q = p - head;
+  vec3 hq = vec3(q.x, dot(q, hup), dot(q, hdir));        // head frame: x across, y up the forehead, z down the face
+  float hs = smin(sdEllipsoid(hq - vec3(0., .02, .1), vec3(.16, .15, .19)), sdCapsule(hq, vec3(0., 0., .1), vec3(0., -.02, .4), .12), .08);
+  if(hs < r.x) r = vec2(hs, M_COAT);
+  float mz = sdEllipsoid(hq - vec3(0., -.03, .46), vec3(.12, .1, .1));
+  if(mz < r.x) r = vec2(mz, M_MUZZLE);
+  vec3 ah = vec3(abs(hq.x), hq.y, hq.z);                  // paired parts, mirrored
+  float eye = length(ah - vec3(.145, .07, .17)) - .04;
+  if(eye < r.x) r = vec2(eye, M_EYE);
+  float ear = sdEllipsoid(ah - vec3(.25, -.02, .03), vec3(.13, .035, .07));
+  if(ear < r.x) r = vec2(ear, M_COAT);
+  vec3 b0 = vec3(.1, .1, -.02), b1 = b0 + vec3(.27, .03, -.01), b2 = b1 + vec3(.09, .27, -.06), b3 = b2 + vec3(.13, .12, -.08);
+  float hn = min(sdCapsule(ah, b0, b1, .052), min(sdCapsule(ah, b1, b2, .042), sdCapsule(ah, b2, b3, .028)));
+  if(hn < r.x) r = vec2(hn, M_HORN);
+  vec3 cc = mix(nb, head, .3);
+  float collar = max(abs(length((p - cc).xy*vec2(1., .85)) - .2) - .025, abs(p.z - cc.z) - .045);
+  if(collar < r.x) r = vec2(collar, M_HOOF);
+  float bs = .5*sin(ph*2. + .6)*wk;
+  float bell = sdEllipsoid(p - cc - vec3(sin(bs)*.1, -.34, 0.), vec3(.075, .095, .065));
+  if(bell < r.x) r = vec2(bell, M_BELL);
+  for(int i = 0; i < 4; i++){
+    float sx = (i == 0 || i == 1) ? -1. : 1., sz = (i == 1 || i == 3) ? 1. : -1.;
+    float off = float(i)*1.5708;
+    vec3 hip = vec3(sx*.2, .98, sz*.58);
+    float sw = sin(ph + off)*.3*wk, lift = max(0., cos(ph + off))*.16*wk;
+    vec3 foot = vec3(sx*.2, .02 + lift, sz*.58 + sw);
+    foot = mix(foot, hip + vec3(0., -.4, -sz*.2), air*.8);
+    vec3 knee = mix(hip, foot, .52) + vec3(0., 0., sz > 0. ? .05 + lift*.4 : -.07 - lift*.4);
+    float leg = smin(sdCapsule(p, hip, knee, sz > 0. ? .1 : .125), sdCapsule(p, knee, foot + vec3(0., .1, 0.), .055), .04);
+    if(leg < r.x) r = vec2(leg, M_COAT);
+    float hf = sdRoundBox(p - foot - vec3(0., .05, .02), vec3(.065, .05, .08), .02);
+    if(hf < r.x) r = vec2(hf, M_HOOF);
+  }
+  vec3 tb = vec3(0., 1.28, -.95), te = vec3(.12*sin(uTime*2.3 + ph*.5), .48, -1.08);
+  float tl = sdCapsule(p, tb, te, .032);
+  if(tl < r.x) r = vec2(tl, M_COAT);
+  float tf = sdEllipsoid(p - te - vec3(0., -.06, 0.), vec3(.06, .13, .06));
+  if(tf < r.x) r = vec2(tf, M_TUFT);
+  if(r.y == M_COAT) r.y = B.w > 1.5 ? M_BLACK : (B.w < .5 ? M_PLAYER : M_COAT);
+  return r;
+}
+// [flip] a backflip turns her whole body about her middle; climbing tips her nose up the face she scrambles
+vec3 cowLocal(vec3 p, int i){ vec4 c = uCow[i]; vec3 d = p - c.xyz; float s = sin(c.w), co = cos(c.w);
+  vec3 l = vec3(co*d.x - s*d.z, d.y, s*d.x + co*d.z);
+  float a = uCowC[i].x + uCowC[i].y;
+  if(a != 0.){ vec3 o = l - vec3(0., .95, 0.); float ca = cos(a), sa = sin(a);
+    l = vec3(o.x, o.y*ca - o.z*sa, o.y*sa + o.z*ca) + vec3(0., .95, 0.); }
+  return l; }
+vec3 objLocal(vec3 p, vec4 c){ vec3 d = p - c.xyz; float s = sin(c.w), co = cos(c.w); return vec3(co*d.x - s*d.z, d.y, s*d.x + co*d.z); }
+
+// [voiture] cars at the station car park and two on the road: a body, a glasshouse, a roof, four wheels
+vec2 carSDF(vec3 p){
+  vec2 r = vec2(sdRoundBox(p - vec3(0., .66, 0.), vec3(.86, .34, 2.05), .16), M_CAR);
+  float gs = sdRoundBox(p - vec3(0., 1.16, -.18), vec3(.76, .3, 1.08), .16);
+  if(gs < r.x) r = vec2(gs, M_GLASS);
+  float rf = sdRoundBox(p - vec3(0., 1.46, -.2), vec3(.78, .05, .98), .04);
+  if(rf < r.x) r = vec2(rf, M_CAR);
+  vec3 w = vec3(abs(p.x) - .78, p.y - .33, abs(p.z) - 1.28);
+  float wh = max(length(w.yz) - .33, abs(w.x) - .12);
+  if(wh < r.x) r = vec2(wh, M_TYRE);
+  float lamp = length(vec3(abs(p.x) - .58, p.y - .76, p.z - 2.04)) - .11;
+  if(lamp < r.x) r = vec2(lamp, M_HORN);
+  return r;
+}
+// [randonneur] hikers on the GR paths: boots, trousers, a bright jacket, a rucksack, a cap and two poles;
+// they stop to raise a camera when a cow does something worth a photo
+vec2 hikerSDF(vec3 p, vec4 B){
+  float ph = B.x, wk = B.y, pose = min(B.w, 1.);
+  vec2 r = vec2(1e9, M_PANTS);
+  for(int i = 0; i < 2; i++){ float s = i == 0 ? -1. : 1., o = float(i)*3.14159;
+    float sw = sin(ph + o)*.32*wk, lift = max(0., cos(ph + o))*.12*wk;
+    vec3 hip = vec3(s*.1, .92, 0.), foot = vec3(s*.11, .07 + lift, sw);
+    vec3 knee = mix(hip, foot, .5) + vec3(0., 0., .06 + lift*.5);
+    float lg = min(sdCapsule(p, hip, knee, .085), sdCapsule(p, knee, foot, .07));
+    if(lg < r.x) r = vec2(lg, M_PANTS);
+    float bt = sdRoundBox(p - foot - vec3(0., -.02, .05), vec3(.065, .06, .12), .03);
+    if(bt < r.x) r = vec2(bt, M_TYRE);
+  }
+  float tor = sdRoundBox(p - vec3(0., 1.18, 0.), vec3(.19, .27, .12), .08);
+  if(tor < r.x) r = vec2(tor, M_JACKET);
+  float pk = sdRoundBox(p - vec3(0., 1.22, -.2), vec3(.16, .24, .1), .06);
+  if(pk < r.x) r = vec2(pk, M_PACK);
+  float hd = length(p - vec3(0., 1.6, .01)) - .11;
+  if(hd < r.x) r = vec2(hd, M_SKIN);
+  float hat = sdEllipsoid(p - vec3(0., 1.69, .03), vec3(.13, .05, .14));
+  if(hat < r.x) r = vec2(hat, M_HAT);
+  for(int i = 0; i < 2; i++){ float s = i == 0 ? -1. : 1., o = float(i)*3.14159;
+    vec3 sh = vec3(s*.24, 1.38, 0.);
+    float sw = -sin(ph + o)*.3*wk;
+    vec3 hand = mix(vec3(s*.27, 1., .12 + sw), vec3(s*.07, 1.55, .3), pose);
+    float arm = sdCapsule(p, sh, hand, .055);
+    if(arm < r.x) r = vec2(arm, M_JACKET);
+    if(pose < .5){ float pole = sdCapsule(p, hand, vec3(s*.3, .02, .3 + sw*1.4), .02); if(pole < r.x) r = vec2(pole, M_STEEL); }
+  }
+  if(pose > .5){ float cm = sdBox(p - vec3(0., 1.56, .33), vec3(.09, .06, .05)); if(cm < r.x) r = vec2(cm, B.w > 1.5 ? M_FLASH : M_TYRE); }
+  return r;
+}
+
+int nb, nc, nk, nh; int bl[4]; int cl[4]; int kl[3]; int hl[3]; bool liftOn;
+vec2 scene(vec3 p){
+  vec4 m; float hT = H(p.xz, m);
+  vec2 r = vec2((p.y - hT)*.55, M_GRASS);
+  if(p.y < hT + 11.){
+    vec2 t = treeSDF(p); if(t.x < r.x) r = t;
+    vec2 g = gentSDF(p); if(g.x < r.x) r = g;
+    float wd = max(m.r - .45, p.y - (hT + 1.0 + .1*sin(p.x*2.1)*sin(p.z*1.7)));
+    if(wd < r.x) r = vec2(wd, M_WALL);
+  }
+  for(int i = 0; i < nb; i++){ vec2 b = bldSDF(p, bl[i]); if(b.x < r.x) r = b; }
+  for(int i = 0; i < nc; i++){ vec2 c = cowSDF(cowLocal(p, cl[i]), uCowB[cl[i]]); if(c.x < r.x) r = c; }
+  for(int i = 0; i < nk; i++){ vec2 k = carSDF(objLocal(p, uCar[kl[i]])); if(k.x < r.x) r = k; }
+  for(int i = 0; i < nh; i++){ vec2 h = hikerSDF(objLocal(p, uHik[hl[i]]), uHikB[hl[i]]); if(h.x < r.x) r = h; }
+  if(liftOn){ vec2 l = liftSDF(p); if(l.x < r.x) r = l; }
+  return r;
+}
+bool sph(vec3 ro, vec3 rd, vec3 c, float rad){ vec3 oc = ro - c; float b = dot(oc, rd); float h = b*b - dot(oc, oc) + rad*rad; return h > 0.; }
+
+void main(){
+  vec2 sp = gl_FragCoord.xy*uSamplePx;
+  vec3 rd = uCamF;
+  vec3 ro = uCamC + uCamR*(sp.x - uScreen.x*.5)/uScale + uCamU*(sp.y - uScreen.y*.5)/uScale - uCamF*700.;
+  nb = 0; nc = 0; nk = 0; nh = 0;
+  for(int i = 0; i < uBN && nb < 4; i++){ vec4 b = uBld[i], s = uBldS[i];
+    if(sph(ro, rd, vec3(b.x, s.w + s.z*.6, b.y), length(vec3(s.x + .8, s.z + s.x, s.y + .8)))) bl[nb++] = i; }
+  for(int i = 0; i < uCN && nc < 4; i++){ if(sph(ro, rd, uCow[i].xyz + vec3(0., 1., 0.), 2.35)) cl[nc++] = i; }
+  for(int i = 0; i < uKN && nk < 3; i++){ if(sph(ro, rd, uCar[i].xyz + vec3(0., .8, 0.), 2.45)) kl[nk++] = i; }
+  for(int i = 0; i < uHN && nh < 3; i++){ if(sph(ro, rd, uHik[i].xyz + vec3(0., .9, 0.), 1.15)) hl[nh++] = i; }
+  vec2 A = uLift.xy, ab = uLift.zw - uLift.xy; vec2 nrm = normalize(vec2(-ab.y, ab.x));
+  float y0 = 190.; float t0 = (ro.y - y0)/max(-rd.y, 1e-3);
+  vec3 pTop = ro + rd*t0;
+  // the lift matters only for rays that pass near its line
+  vec3 pLow = ro + rd*(ro.y - 0.)/max(-rd.y, 1e-3);
+  float l1 = dot(pTop.xz - A, nrm), l2 = dot(pLow.xz - A, nrm);
+  liftOn = (min(l1, l2) < 6. && max(l1, l2) > -6.) || abs(l1) < 6. || abs(l2) < 6.;
+  float t = t0; vec2 hit = vec2(-1.);
+  for(int i = 0; i < 170; i++){
+    vec3 p = ro + rd*t; vec2 d = scene(p);
+    if(d.x < .004*(1. + (t - t0)*.01)){ hit = vec2(t, d.y); break; }
+    t += d.x;
+    if(t > t0 + 900.) break;
+  }
+  if(hit.y < 0.){ // beyond the world: summer haze
+    oCol = vec4(mix(vec3(.55, .66, .78), uSunCol*.6, .3), 0.);
+    oGeo = vec4(0., .5, 1., 1.); return;
+  }
+  vec3 p = ro + rd*hit.x;
+  float mat = hit.y;
+  vec2 e = vec2(.02, -.02);
+  vec3 n = normalize(e.xyy*scene(p + e.xyy).x + e.yyx*scene(p + e.yyx).x + e.yxy*scene(p + e.yxy).x + e.xxx*scene(p + e.xxx).x);
+  vec4 m; float hT = H(p.xz, m);
+  float vx = (p.x + p.z)*.70710678;
+  float ndl = max(dot(n, uSun), 0.);
+  float sky = .5 + .5*n.y;
+  // shadows: trees and burons along the sun, cows as soft blobs, drifting cloud shadows
+  float sh = 0.;
+  for(int k = 1; k < 5; k++){ vec3 q = p + uSun*(float(k)*1.6) + n*.05;
+    if(treeSDF(q).x < 0. || (k < 3 && gentSDF(q).x < 0.)) { sh = 1.; break; }
+    for(int i = 0; i < nb; i++) if(bldSDF(q, bl[i]).x < 0.) sh = 1.; }
+  for(int i = 0; i < uCN; i++){ vec3 c = uCow[i].xyz; vec2 dd = p.xz - (c.xz - uSun.xz/max(uSun.y, .2)*(c.y - hT + .9));
+    sh = max(sh, .85*exp(-dot(dd, dd)/.9)*step(p.y, c.y + .2)); }
+  for(int i = 0; i < uKN; i++){ vec3 c = uCar[i].xyz; vec2 dd = p.xz - (c.xz - uSun.xz/max(uSun.y, .2)*.8);
+    sh = max(sh, .8*exp(-dot(dd, dd)/2.6)*step(p.y, c.y + .3)); }
+  for(int i = 0; i < uHN; i++){ vec3 c = uHik[i].xyz; vec2 dd = p.xz - (c.xz - uSun.xz/max(uSun.y, .2)*.9);
+    sh = max(sh, .6*exp(-dot(dd, dd)/.25)*step(p.y, c.y + .2)); }
+  float cloud = smoothstep(.62, .88, vnoise(p.xz*.028 + vec2(uTime*.05, uTime*.028)));   // fair-weather clouds: their shadows drift through the view
+  float lit = ndl*(1. - .75*sh)*(1. - .34*cloud);
+  vec3 col; float light; float tAng = 0.;
+  if(mat == M_GRASS){
+    vec4 bk = brookAt(p.xz);
+    float nz = vnoise(p.xz*.09), hi = smoothstep(40., 110., hT);
+    vec3 g = mix(vec3(.2, .5, .13), vec3(.55, .78, .24), nz);
+    g = mix(g, vec3(.64, .7, .32), hi*.4);
+    float steep = smoothstep(.8, .62, n.y);
+    g = mix(g, vec3(.45, .42, .38), steep);
+    float gust = .5 + .5*sin(dot(p.xz, vec2(.23, .17)) - uTime*1.9 + 2.5*vnoise(p.xz*.05));
+    float sheen = smoothstep(.72, 1., gust)*(1. - steep);   // wind combing the grass: a travelling band of light
+    vec2 gr = -n.xz/max(n.y, .25);
+    bool road = m.b < 3.6, river = m.g < 2.3, water = river || (bk.r < 1.1 && m.b > 5.), trail = !road && !water && bk.a < .75;
+    if(road){ g = vec3(.30, .30, .33); if(m.b < .18 && fract(vx/7.) < .5) g = vec3(.9); else if(abs(m.b - 3.1) < .18) g = vec3(.75); }
+    if(trail) g = mix(vec3(.62, .52, .37), vec3(.5, .44, .34), nz);
+    col = g*(.5*sky + 1.0*lit*uSunCol) + sheen*vec3(.07, .08, .03)*(trail ? 0. : 1.);
+    light = .2 + .52*lit + .14*sheen;
+    // [terrain] cattle terracettes: the little paths cows tread along the slope, every 1.6 m of height
+    vec3 Fh = normalize(vec3(uCamF.x, 0., uCamF.z));
+    float fw = uSamplePx.x/uScale*(abs(dot(gr, uCamR.xz)) + abs(dot(gr, Fh.xz))/max(-uCamF.y, .3));
+    float cd = abs(fract(p.y/1.6 + .5) - .5)*1.6;
+    if(!road && !water && !trail && steep < .4 && length(gr) > .07 && fw < .45 && cd < fw*.55){
+      vec3 T = normalize(vec3(-gr.y, 0., gr.x));
+      float a = atan(dot(T, uCamU), dot(T, uCamR)); if(a < 0.) a += 3.14159265;
+      mat = M_TERR; tAng = a/3.14159265; col = mix(col, col*vec3(.95, .82, .6), .55);
+    }
+    if(road){ light = .1 + .15*lit; if(m.b < .18 && fract(vx/7.) < .5) light = .8; mat = M_ROAD; }
+    if(water){
+      // [ruisseau] the water runs: ripples travel downstream, quicker and whiter where the brook drops
+      vec2 fd;
+      if(river){ float vxx = (p.x + p.z)*.70710678;
+        float dv = 60./170.*cos(vxx/170.) + 25./63.*cos(vxx/63. + 1.) + 5./37.*cos(vxx/37.);
+        fd = normalize(vec2(1. - dv, 1. + dv)); }
+      else { float e2 = 1.2; fd = -normalize(vec2(baseH(p.xz + vec2(e2, 0.)) - baseH(p.xz - vec2(e2, 0.)), baseH(p.xz + vec2(0., e2)) - baseH(p.xz - vec2(0., e2))) + 1e-5); }
+      float slope = river ? .05 : abs(baseH(p.xz - fd) - baseH(p.xz + fd))*.5;
+      float spd = 1.3 + 7.*clamp(slope, 0., .7);
+      float across = dot(p.xz, vec2(-fd.y, fd.x));
+      float ph = atan(bk.b, bk.g);
+      float rip = .5 + .5*sin(2.*ph - uTime*spd*4.8 + 1.6*sin(across*2.3 + 4.*vnoise(p.xz*.6)));
+      float foam = smoothstep(.2, .48, slope);
+      col = mix(vec3(.16, .44, .84), vec3(.55, .8, 1.), rip*.8);
+      col = mix(col, vec3(.92, .96, 1.), foam*smoothstep(.35, 1., rip));
+      col *= .85 + .3*lit;
+      light = .18 + .78*rip + .1*foam;
+      mat = M_WATER;
+      vec3 T = vec3(fd.x, 0., fd.y);
+      float a = atan(dot(T, uCamU), dot(T, uCamR)); if(a < 0.) a += 3.14159265; tAng = a/3.14159265;
+    } else if(trail){ mat = M_TRAIL; light = .25 + .45*lit; }
+    if(steep > .5 && !water) mat = M_ROCK;
+    float fl = hash12(floor(p.xz*6.));
+    if(mat == M_GRASS && fl > .993 && hT > 20.){ col = fl > .9965 ? vec3(.62, .55, .95) : vec3(.95, .95, .85); light = .5; }
+  } else {
+    vec3 base; float lv0 = .45;
+    if(mat == M_WALL) base = vec3(.62, .58, .52);
+    else if(mat == M_FIR) { base = mix(vec3(.07, .26, .13), vec3(.16, .42, .2), vnoise(p.xz*1.3 + p.y)); lv0 = .38; }
+    else if(mat == M_BEECH) base = vec3(.24, .50, .16);
+    else if(mat == M_TRUNK) base = vec3(.36, .25, .16);
+    else if(mat == M_BOULDER) base = vec3(.52, .50, .48);
+    else if(mat == M_GENT) { base = vec3(1., .82, .16); lv0 = .9; }
+    else if(mat == M_GOLD) { base = vec3(1., .93, .45); lv0 = 1.; }
+    else if(mat == M_LEAF) base = vec3(.32, .62, .30);
+    else if(mat == M_CHALET) base = vec3(.86, .80, .70);
+    else if(mat == M_BURON) base = vec3(.56, .53, .50);
+    else if(mat == M_ROOF) base = vec3(.52, .24, .16);
+    else if(mat == M_LAUZE) base = vec3(.32, .33, .36);
+    else if(mat == M_STEEL) base = vec3(.62, .64, .68);
+    else if(mat == M_CHAIR) base = vec3(.85, .22, .18);
+    else if(mat == M_COAT || mat == M_PLAYER || mat == M_BLACK || mat == M_TUFT){
+      float best = 1e9; vec3 lp = vec3(0.);
+      for(int i = 0; i < nc; i++){ vec3 l = cowLocal(p, cl[i]); float dd = cowSDF(l, uCowB[cl[i]]).x; if(dd < best){ best = dd; lp = l; } }
+      float curl = sin(lp.x*43. + 2.*sin(lp.z*31.))*sin(lp.y*39. + lp.z*17.);
+      base = mat == M_BLACK ? mix(vec3(.17, .13, .12), vec3(.44, .35, .3), ndl) : mix(vec3(.62, .2, .08), vec3(1., .52, .25), ndl);
+      base *= .9 + .12*curl; if(mat == M_TUFT) base *= .5;
+      lv0 = .5 + .16*curl; }
+    else if(mat == M_HORN) { base = vec3(.96, .92, .8); lv0 = .8; }
+    else if(mat == M_MUZZLE) base = vec3(.93, .66, .58);
+    else if(mat == M_EYE) { base = vec3(.06, .04, .04); lv0 = .9; }
+    else if(mat == M_BELL) { base = vec3(1., .78, .32); lv0 = .85; }
+    else if(mat == M_MUSH) { base = vec3(.66, .4, .2); lv0 = .75; }
+    else if(mat == M_STEM) { base = vec3(.96, .9, .76); lv0 = .7; }
+    else if(mat == M_CAR){ float best = 1e9; vec3 pc = vec3(.8);
+      for(int i = 0; i < nk; i++){ float dd = carSDF(objLocal(p, uCar[kl[i]])).x; if(dd < best){ best = dd; pc = uCarB[kl[i]].rgb; } }
+      base = pc; lv0 = .55; }
+    else if(mat == M_GLASS){ base = vec3(.14, .2, .28) + .9*pow(max(dot(reflect(rd, n), uSun), 0.), 10.); lv0 = .35; }
+    else if(mat == M_TYRE) base = vec3(.07, .07, .08);
+    else if(mat == M_SKIN) base = vec3(.95, .74, .6);
+    else if(mat == M_PANTS) base = vec3(.24, .27, .34);
+    else if(mat == M_PACK) base = vec3(.32, .35, .22);
+    else if(mat == M_JACKET || mat == M_HAT){ float best = 1e9, jk = 0.;
+      for(int i = 0; i < nh; i++){ float dd = hikerSDF(objLocal(p, uHik[hl[i]]), uHikB[hl[i]]).x; if(dd < best){ best = dd; jk = uHikB[hl[i]].z; } }
+      int ji = (int(jk + .5) + (mat == M_HAT ? 2 : 0)) % 6;
+      base = ji == 0 ? vec3(.92, .2, .16) : ji == 1 ? vec3(1., .55, .1) : ji == 2 ? vec3(.15, .42, .9) : ji == 3 ? vec3(.98, .85, .15) : ji == 4 ? vec3(.62, .3, .85) : vec3(.1, .72, .64);
+      lv0 = .6; }
+    else if(mat == M_FLASH){ base = vec3(1.); lv0 = 1.; }
+    else base = vec3(.15, .12, .1);
+    bool coat = mat == M_COAT || mat == M_PLAYER || mat == M_BLACK || mat == M_TUFT;
+    col = base*((coat ? .6 : .42)*sky + 1.*lit*uSunCol);
+    float rim = coat ? pow(1. - abs(dot(n, uCamF)), 2.) : 0.;   // a warm rim so the coat reads against the grass
+    col += rim*vec3(1., .62, .36)*.32;
+    if(mat == M_GENT || mat == M_GOLD || mat == M_MUSH || mat == M_STEM) col = base*(.75 + .4*lit);
+    if(mat == M_FLASH) col = vec3(1.);
+    if(mat == M_PLAYER) col *= 1.12;
+    light = clamp(lv0 + .45*lit - .15 + .3*rim, 0., 1.);
+  }
+  col = clamp(col, 0., 1.);
+  float u = clamp(hit.x/2000., 0., .9999)*255.;
+  oCol = vec4(col, clamp(light, 0., 1.));
+  oGeo = vec4(mat/255., (mat == M_TERR || mat == M_WATER) ? tAng : hash12(floor(p.xz*9.)), floor(u)/255., fract(u));
+}
+</script>
+
+<script type="x-shader/x-fragment" id="fs-cells">#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+// [ascii] each character cell reads its 2 x 3 samples: a jump in depth is an edge and becomes a stroke
+// along it; otherwise the glyph whose ink sits where the light sits wins (measured from the real font)
+uniform sampler2D uCol, uGeo;
+uniform ivec2 uCells; uniform vec2 uCellPx; uniform float uTime;
+uniform int uN; uniform sampler2D uGlyph;   // per glyph: ink in its six regions (two rows of texels) and its total ink
+uniform int uStroke[5]; uniform int uStar, uWave, uDot, uColon, uFir, uFirA, uBeechA, uBeechB, uBeechC, uWallA, uWallB;
+uniform int uGrass[10]; uniform int uCurl[10]; uniform int uLetA, uLetB, uLetC; uniform int uLeaf[3]; uniform int uTrail[4]; uniform int uCap; uniform int uRock[8];
+uniform int uSegN; uniform vec4 uSegA[48]; uniform vec4 uSegB[48];
+layout(location=0) out vec4 oCell;
+layout(location=1) out vec4 oGlow;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }
+int strokeFor(vec2 tg, bool nearBelow){
+  vec2 tc = tg/uCellPx;
+  if(abs(tc.y) > 2.*abs(tc.x)) return uStroke[0];
+  if(abs(tc.x) > 2.*abs(tc.y)) return nearBelow ? uStroke[4] : uStroke[1];
+  return tc.x*tc.y > 0. ? uStroke[2] : uStroke[3];
+}
+void main(){
+  ivec2 c = ivec2(gl_FragCoord.xy), b = c*ivec2(2, 3);
+  float v[6], dp[6], hw[6]; vec3 cs[6]; float mt[6];
+  vec3 col = vec3(0.); float dmin = 1e9, dmax = -1e9; int inear = 0;
+  int nGent = 0, nWater = 0, nHaze = 0, nHero = 0, nTerr = 0, kTerr = 0, kWater = 0, nMush = 0, kMush = 0, nFlash = 0; float gold = 0.;
+  for(int j = 0; j < 3; j++) for(int i = 0; i < 2; i++){
+    int k = j*2 + i; ivec2 s = b + ivec2(i, j);
+    vec4 a = texelFetch(uCol, s, 0), g = texelFetch(uGeo, s, 0);
+    float mat = floor(g.x*255. + .5);
+    float d = (floor(g.z*255. + .5) + g.w)/255.*2000.;
+    v[k] = a.a; cs[k] = a.rgb; mt[k] = mat; dp[k] = d; hw[k] = g.y; col += a.rgb;
+    if(d < dmin){ dmin = d; inear = k; } dmax = max(dmax, d);
+    if(mat == 9. || mat == 10.){ nGent++; if(mat == 10.) gold = 1.; }
+    if(mat == 4.){ nWater++; kWater = k; }
+    if(mat == 0.) nHaze++;
+    if((mat >= 18. && mat <= 28. && mat != 23. && mat != 27.) || (mat >= 30. && mat <= 38.) || mat >= 40.) nHero++;
+    if(mat == 30. || mat == 31.){ nMush++; if(mat == 30. || nMush == 1) kMush = k; }
+    if(mat == 41.) nFlash++;
+    if(mat == 29.){ nTerr++; kTerr = k; }
+  }
+  col /= 6.;
+  int gid = 0; vec3 oc = col;
+  float jump = dmax - dmin;
+  bool edge = jump > 1.1 || (nHero > 0 && nHero < 6 && jump > .35);
+  if(nGent > 0){
+    gid = uStar; oc = gold > 0. ? vec3(1., .95, .55)*1.15 : vec3(1., .80, .18);
+  } else if(nMush > 0 && dp[kMush] < dmin + .6){        // a cèpe: its cap 'n', its stem '|'
+    gid = mt[kMush] == 31. ? uStroke[0] : uCap; oc = cs[kMush]*1.25 + vec3(.08, .05, 0.);
+  } else if(nFlash > 0){ gid = uStar; oc = vec3(1.);
+  } else if(edge){
+    float gx = ((dp[1] + dp[3] + dp[5]) - (dp[0] + dp[2] + dp[4]))/3./(uCellPx.x*.5);
+    float gy = ((dp[4] + dp[5]) - (dp[0] + dp[1]))/2./(uCellPx.y/1.5);
+    gid = strokeFor(vec2(-gy, gx), inear < 2);
+    oc = cs[inear]*1.3 + .04;
+  } else if(nTerr > 0 && (mt[inear] == 1. || mt[inear] == 29.)){   // a terracette: a stroke along the contour
+    float a = hw[kTerr]*3.14159265;
+    gid = strokeFor(vec2(cos(a), sin(a)), kTerr < 2); oc = cs[kTerr]*1.2;
+  } else if(mt[inear] == 39.){                        // the GR path: a dotted line of trodden earth
+    gid = uTrail[int(clamp(hw[inear]*3.99, 0., 3.))]; oc = col*1.25;
+  } else if(mt[inear] == 1. || mt[inear] == 3.){       // meadow: tufts that thicken where the sun falls
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    float h = hw[inear];
+    if(mt[inear] == 3.) gid = lv > .5 ? uStroke[1] : (h < .5 ? uDot : uGrass[0]);
+    else gid = uGrass[int(clamp(lv*15. + (h - .5)*1.8, 0., 9.))];
+    oc = col*1.3;
+  } else if(mt[inear] == 18. || mt[inear] == 19. || mt[inear] == 24. || mt[inear] == 28.){
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;   // the curly coat
+    gid = uCurl[int(clamp(lv*10., 0., 9.))]; oc = col*1.12;
+  } else if(mt[inear] == 6.){                        // fir: rows of ^ and A, a trunk |
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    gid = lv > .42 ? uFirA : uFir; oc = col*1.15;
+  } else if(mt[inear] == 11.){                       // gentian leaves: broad, low, ribbed
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    gid = lv > .5 ? uLeaf[2] : (lv > .3 ? uLeaf[1] : uLeaf[0]); oc = col*1.2;
+  } else if(mt[inear] == 15. || mt[inear] == 14.){   // lauze and tile roofs: courses of slates
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    gid = lv > .4 ? uWallB : uStroke[1]; oc = col*1.15;
+  } else if(mt[inear] == 2.){                         // rock: scree marks that thicken with the light
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    gid = uRock[int(clamp(lv*9. + (hw[inear] - .5)*1.5, 0., 7.))]; oc = col*1.15;
+  } else if(mt[inear] == 8.){ gid = uStroke[0];
+  } else if(mt[inear] == 7.){                        // beech: round leafy masses
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    gid = lv > .5 ? uBeechA : (lv > .3 ? uBeechB : uBeechC); oc = col*1.1;
+  } else if(mt[inear] == 5.){                        // dry-stone wall
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    gid = lv > .45 ? uWallA : uWallB;
+  } else if(nWater >= 3){                            // running water: crests are '~', the current a stroke along the flow
+    float lv = (v[0] + v[1] + v[2] + v[3] + v[4] + v[5])/6.;
+    float a = hw[kWater]*3.14159265;
+    gid = lv > .66 ? uWave : (lv > .42 ? strokeFor(vec2(cos(a), sin(a)), false) : uGrass[1]);
+    oc = col*1.35;
+  } else if(nHaze == 6){
+    gid = hash(vec2(c)) < .12 ? uDot : 0;
+  } else {
+    float m = 0.; for(int k = 0; k < 6; k++) m = max(m, v[k]);
+    if(m > .04){
+      for(int k = 0; k < 6; k++) v[k] = pow(v[k]/m, 1.6)*m;
+      vec3 A = vec3(v[0], v[1], v[2]), B = vec3(v[3], v[4], v[5]);
+      float best = 1e9;
+      bool hero = nHero > 0;
+      for(int g = 1; g < uN; g++){ if(g == uStar || g == uWave) continue; if(hero && ((g >= uLetA && g < uLetB) || g >= uLetC)) continue; vec4 ga = texelFetch(uGlyph, ivec2(g, 0), 0), gb = texelFetch(uGlyph, ivec2(g, 1), 0); vec3 da = A - ga.xyz, db = B - gb.xyz; float e2 = dot(da, da) + dot(db, db);
+        if(e2 < best){ best = e2; gid = g; } }
+    }
+  }
+  // cables and other thin lines are projected by the script and drawn here if they are in front
+  vec2 pc = vec2(c) + .5;
+  for(int i = 0; i < uSegN; i++){
+    vec2 a = uSegA[i].xy, bb = uSegB[i].xy; vec2 ab = bb - a;
+    float h = clamp(dot(pc - a, ab)/max(dot(ab, ab), 1e-4), 0., 1.);
+    vec2 q = (pc - a - ab*h)*vec2(1., uCellPx.y/uCellPx.x);
+    if(length(q) < .55){ float dz = mix(uSegA[i].z, uSegB[i].z, h);
+      if(dz < dmin + .5){ gid = strokeFor(ab*uCellPx, false); oc = vec3(.72, .74, .78); } }
+  }
+  oCell = vec4(float(gid)/255., clamp(oc, 0., 1.));
+  oGlow = vec4(clamp(oc, 0., 1.)*texelFetch(uGlyph, ivec2(gid, 0), 0).w*(nFlash > 0 ? 9. : nGent > 0 ? 2.5 : nMush > 0 ? 3.5 : 1.), 1.);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="fs-screen">#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+// [glyphs] every screen pixel looks up its cell's character in the font atlas and tints it; the glow is a
+// blur of the lit characters, so bright things bleed light into the dark around them
+uniform sampler2D uCell, uGlow, uAtlas;
+uniform vec2 uCellPx, uOff, uAtlasSize; uniform ivec2 uCells; uniform float uFade;
+uniform sampler2D uMini; uniform vec4 uMiniR;   // the pasture map: corner x, y, size, border (device px)
+out vec4 o;
+void main(){
+  vec2 fq = gl_FragCoord.xy - uMiniR.xy;
+  if(uMiniR.z > 0. && min(fq.x, fq.y) >= -uMiniR.w && max(fq.x, fq.y) < uMiniR.z + uMiniR.w){
+    if(min(fq.x, fq.y) < 0. || max(fq.x, fq.y) >= uMiniR.z){ o = vec4(.15, .19, .24, 1.); return; }
+    vec2 t = fq/uMiniR.z; o = vec4(texture(uMini, vec2(t.x, 1. - t.y)).rgb*mix(.5, 1., uFade), 1.); return; }
+  vec2 p = gl_FragCoord.xy - uOff;
+  ivec2 c = ivec2(floor(p/uCellPx));
+  if(c.x < 0 || c.y < 0 || c.x >= uCells.x || c.y >= uCells.y){ o = vec4(0., 0., 0., 1.); return; }
+  vec4 cell = texelFetch(uCell, c, 0);
+  int gid = int(cell.r*255. + .5);
+  vec2 l = p - vec2(c)*uCellPx;
+  vec2 tile = vec2(float(gid % 16), float(gid/16));
+  float cov = texture(uAtlas, (tile*uCellPx + vec2(l.x, uCellPx.y - l.y))/uAtlasSize).r;
+  vec3 col = cell.gba*cov*1.18;
+  vec2 uv = p/(uCellPx*vec2(uCells)); vec2 px = 1./vec2(uCells);
+  vec3 g1 = vec3(0.), g2 = vec3(0.);
+  for(int i = 0; i < 6; i++){ float a = float(i)*1.0472 + .3;
+    g1 += texture(uGlow, uv + vec2(cos(a), sin(a))*px*1.4).rgb;
+    g2 += texture(uGlow, uv + vec2(cos(a + .5), sin(a + .5))*px*4.2).rgb; }
+  col += g1*.07 + g2*.06;
+  o = vec4(col*uFade, 1.);
+}
+</script>
+
+<script id="game">{
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = Math.PI*2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const smooth = (a, b, x) => { const t = clamp((x - a)/(b - a), 0, 1); return t*t*(3 - 2*t); };
+const cv = $('gl');
+const gl = cv.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'high-performance'});
+if(!gl){ $('nogl').hidden = false; $('intro').hidden = true; }
+const DAY = 240;                                  // seconds from 08:00 to 20:00
+const HALF = 512, MAPN = 1024, TREEN = 205, GENTN = 256;
+
+// ------------------------------------------------------------------ [world] the same land the shader draws
+function smax(a, b, k){ const h = clamp(.5 + .5*(a - b)/k, 0, 1); return b + (a - b)*h + k*h*(1 - h); }
+function baseH(x, z){
+  const vx = (x + z)*.70710678, vz = (z - x)*.70710678;
+  const ac = vz - 60*Math.sin(vx/170) - 25*Math.sin(vx/63 + 1);
+  let h = 110*(1 - Math.exp(-ac*ac/70000)) + 6*Math.sin(vx/90);
+  h += 7*Math.sin(x/41)*Math.sin(z/37) + 3.5*Math.sin(x/17 + z/23) + 1.5*Math.sin(x/7.3)*Math.sin(z/8.1);
+  const dx = x - 290, dz = z - 260;
+  h = smax(h, 150 - .0016*(dx*dx + dz*dz), 20);
+  h = smax(h, 125 - .62*Math.hypot(x + 300, z + 280), 15);
+  return h;
+}
+const valley = vx => 60*Math.sin(vx/170) + 25*Math.sin(vx/63 + 1);
+const fromV = (vx, vz) => [(vx - vz)*.70710678, (vx + vz)*.70710678];
+let seed = 7;
+const rnd = () => (seed = (seed*16807) % 2147483647)/2147483647;
+const h2 = (x, z) => { const s = Math.sin(x*127.1 + z*311.7)*43758.5453; return s - Math.floor(s); };
+function vnoise(x, z){ const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const u = fx*fx*(3 - 2*fx), w = fz*fz*(3 - 2*fz);
+  const a = h2(ix, iz), b = h2(ix + 1, iz), c = h2(ix, iz + 1), d = h2(ix + 1, iz + 1);
+  return a + (b - a)*u + (c - a)*w + (a - b - c + d)*u*w; }
+
+// map: R wall distance, G stream distance, B road distance, A how much the road lifts or cuts the ground
+const MAP = new Float32Array(MAPN*MAPN*4);
+for(let i = 0; i < MAPN*MAPN; i++){ MAP[i*4] = 40; MAP[i*4 + 1] = 40; MAP[i*4 + 2] = 40; MAP[i*4 + 3] = 0; }
+const texOf = x => (x + HALF)/(2*HALF)*MAPN - .5;
+// second map: R distance to a brook, G/B cos and sin of the ripple phase (distance downstream), A distance to a path
+const BROOK = new Float32Array(MAPN*MAPN*4), BKEY = new Float32Array(MAPN*MAPN).fill(1e9);
+for(let i = 0; i < MAPN*MAPN; i++){ BROOK[i*4] = 40; BROOK[i*4 + 1] = 1; BROOK[i*4 + 3] = 40; }
+function samp(A, x, z, c, def){ const fx = texOf(x), fz = texOf(z); const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  const at = (ii, jj) => (ii < 0 || jj < 0 || ii >= MAPN || jj >= MAPN) ? def : A[(jj*MAPN + ii)*4 + c];
+  return (at(i, j)*(1 - u) + at(i + 1, j)*u)*(1 - v) + (at(i, j + 1)*(1 - u) + at(i + 1, j + 1)*u)*v; }
+const brookD = (x, z) => samp(BROOK, x, z, 0, 40), trailD = (x, z) => samp(BROOK, x, z, 3, 40);
+function stampFlow(pts, rad, isBrook, skip){
+  let along = 0;
+  for(let k = 0; k < pts.length; k++){
+    if(k) along += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+    const [x, z] = pts[k]; if(skip && skip(x, z)) continue;
+    const cx = texOf(x), cz = texOf(z), ph = along*2.4;
+    for(let j = Math.max(0, Math.floor(cz - rad)); j <= Math.min(MAPN - 1, Math.ceil(cz + rad)); j++)
+      for(let i = Math.max(0, Math.floor(cx - rad)); i <= Math.min(MAPN - 1, Math.ceil(cx + rad)); i++){
+        const d = Math.hypot(i - cx, j - cz)*(2*HALF/MAPN), o = j*MAPN + i;
+        if(isBrook && d < BROOK[o*4]) BROOK[o*4] = d;
+        if(d < BKEY[o]){ BKEY[o] = d; BROOK[o*4 + 1] = Math.cos(ph); BROOK[o*4 + 2] = Math.sin(ph); } } } }
+function stampTrail(pts){ for(const [x, z] of pts){ const cx = texOf(x), cz = texOf(z);
+  for(let j = Math.max(0, Math.floor(cz - 3)); j <= Math.min(MAPN - 1, Math.ceil(cz + 3)); j++)
+    for(let i = Math.max(0, Math.floor(cx - 3)); i <= Math.min(MAPN - 1, Math.ceil(cx + 3)); i++){
+      const d = Math.hypot(i - cx, j - cz)*(2*HALF/MAPN), o = (j*MAPN + i)*4; if(d < BROOK[o + 3]) BROOK[o + 3] = d; } } }
+function stamp(pts, ch, rad, heights, off = 0){
+  for(let k = 0; k < pts.length; k++){
+    const [x, z] = pts[k], cx = texOf(x), cz = texOf(z);
+    for(let j = Math.max(0, Math.floor(cz - rad)); j <= Math.min(MAPN - 1, Math.ceil(cz + rad)); j++)
+      for(let i = Math.max(0, Math.floor(cx - rad)); i <= Math.min(MAPN - 1, Math.ceil(cx + rad)); i++){
+        const d = Math.hypot(i - cx, j - cz)*(2*HALF/MAPN) + off, o = (j*MAPN + i)*4;
+        if(d < MAP[o + ch]){ MAP[o + ch] = d;
+          if(heights){ const wx = -HALF + (i + .5)*(2*HALF/MAPN), wz = -HALF + (j + .5)*(2*HALF/MAPN); MAP[o + 3] = heights[k] - baseH(wx, wz); } }
+      }
+  }
+}
+function dense(poly, step = 1){ const out = [];
+  for(let i = 0; i < poly.length - 1; i++){ const [x0, z0] = poly[i], [x1, z1] = poly[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0)/step));
+    for(let k = 0; k < n; k++) out.push([x0 + (x1 - x0)*k/n, z0 + (z1 - z0)*k/n]); }
+  return out; }
+const road = [], stream = [];
+for(let vx = -760; vx <= 760; vx += 8){ road.push(fromV(vx, valley(vx) - 18)); stream.push(fromV(vx, valley(vx) + 12 + 5*Math.sin(vx/37))); }
+const roadPts = dense(road), streamPts = dense(stream);
+const rh = roadPts.map(([x, z]) => baseH(x, z));
+const roadH = rh.map((_, i) => { let s = 0, n = 0; for(let k = -60; k <= 60; k += 4){ const j = i + k; if(j >= 0 && j < rh.length){ s += rh[j]; n++; } } return s/n; });
+stamp(roadPts, 2, 14, roadH);
+stamp(streamPts, 1, 7);
+stampFlow(streamPts, 7, false);
+// [voiture] the station car park, levelled with the road beside it
+const PARK = [], parkH = [];
+for(let vx = -97; vx <= -61; vx += 1.5) for(let ac = -31.5; ac <= -22; ac += 1.5){ const q = fromV(vx, valley(vx) + ac); PARK.push(q);
+  let bi = 0, bd = 1e9; for(let i = 0; i < roadPts.length; i += 2){ const d = Math.hypot(roadPts[i][0] - q[0], roadPts[i][1] - q[1]); if(d < bd){ bd = d; bi = i; } }
+  parkH.push(roadH[bi]); }
+stamp(PARK, 2, 5, parkH, .45);
+// stone walls follow the contours across the pastures
+const walls = [];
+seed = 11;
+for(let w = 0; w < 34; w++){
+  let vx = -420 + rnd()*840, ac = (rnd() < .5 ? -1 : 1)*(70 + rnd()*170);
+  let [x, z] = fromV(vx, valley(vx) + ac); const pts = [[x, z]];
+  let dirSign = rnd() < .5 ? -1 : 1;
+  for(let s = 0; s < 18 + rnd()*14; s++){
+    const e = 1, gx = baseH(x + e, z) - baseH(x - e, z), gz = baseH(x, z + e) - baseH(x, z - e);
+    let tx = -gz, tz = gx; const L = Math.hypot(tx, tz) || 1; tx = tx/L*dirSign; tz = tz/L*dirSign;
+    x += tx*6 + (rnd() - .5)*1.5; z += tz*6 + (rnd() - .5)*1.5;
+    if(Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20) break;
+    pts.push([x, z]);
+  }
+  walls.push(pts); stamp(dense(pts), 0, 5);
+}
+function mapAt(x, z){
+  const fx = texOf(x), fz = texOf(z); const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  const out = [0, 0, 0, 0];
+  for(let c = 0; c < 4; c++){
+    const at = (ii, jj) => (ii < 0 || jj < 0 || ii >= MAPN || jj >= MAPN) ? (c < 3 ? 40 : 0) : MAP[(jj*MAPN + ii)*4 + c];
+    out[c] = (at(i, j)*(1 - u) + at(i + 1, j)*u)*(1 - v) + (at(i, j + 1)*(1 - u) + at(i + 1, j + 1)*u)*v; }
+  return out; }
+function groundH(x, z){ const m = mapAt(x, z);
+  return baseH(x, z) + m[3]*(1 - smooth(4, 12, m[2])) - 1.3*(1 - smooth(1.2, 4.5, m[1])) - .5*(1 - smooth(.5, 2, brookD(x, z)))*smooth(4, 7, m[2]); }
+
+// buildings: chalets at the station by the road, stone burons up on the pastures
+const blds = [];
+function addBld(vx, ac, kind, hw, hl, wh){
+  const [x, z] = fromV(vx, valley(vx) + ac);
+  const t = fromV(vx + 1, valley(vx + 1) + ac); const rot = Math.atan2(t[0] - x, t[1] - z) + (kind ? rnd()*1.2 : 0);
+  let gy = 1e9; for(const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) gy = Math.min(gy, groundH(x + a*hw, z + b*hl));
+  blds.push({x, z, rot, kind, hw, hl, wh, gy: gy - .3});
+}
+seed = 23;
+for(let k = 0; k < 7; k++) addBld(-50 + k*17 + rnd()*5, -38 - (k % 2)*16 - rnd()*4, 0, 3.5 + rnd()*1.5, 4.5 + rnd()*2, 4 + rnd());
+for(const [vx, ac] of [[-300, 170], [-150, -210], [40, 190], [180, -170], [330, 150], [-420, -120], [260, 230]]) addBld(vx, ac, 1, 2.8, 4.8, 2.6);
+const nearBld = (x, z, pad) => blds.some(b => Math.hypot(x - b.x, z - b.z) < Math.max(b.hw, b.hl) + pad);
+// [ruisseau] a spring above each buron and a few more up high; each brook runs down the fall line, wandering
+// a little, until it meets the Alagnon. It slips under the road and round the burons.
+function traceBrook(x, z, sd){
+  const pts = [[x, z]]; let px = 0, pz = 0, lowH = baseH(x, z), lowK = 0;
+  for(let s = 0; s < 900; s++){
+    const e = 1.2, gx = baseH(x + e, z) - baseH(x - e, z), gz = baseH(x, z + e) - baseH(x, z - e), L = Math.hypot(gx, gz);
+    if(L < 1e-5) break;
+    const dx = -gx/L, dz = -gz/L, wob = .5*Math.sin(s*.09 + sd) + .25*Math.sin(s*.31 + sd*2.3);
+    let tx = dx - dz*wob, tz = dz + dx*wob;
+    if(s){ tx = tx*.55 + px*.45; tz = tz*.55 + pz*.45; }
+    const l = Math.hypot(tx, tz); tx /= l; tz /= l; px = tx; pz = tz;
+    x += tx; z += tz;
+    if(Math.abs(x) > HALF - 6 || Math.abs(z) > HALF - 6) break;
+    pts.push([x, z]);
+    if(mapAt(x, z)[1] < 2.5) break;
+    const h = baseH(x, z); if(h < lowH - .05){ lowH = h; lowK = pts.length - 1; } else if(pts.length - 1 - lowK > 25){ pts.length = lowK + 1; break; }
+  }
+  return pts; }
+const BROOKS = []; seed = 61;
+for(const b of blds){ if(!b.kind) continue;
+  const e = 2, gx = baseH(b.x + e, b.z) - baseH(b.x - e, b.z), gz = baseH(b.x, b.z + e) - baseH(b.x, b.z - e), L = Math.hypot(gx, gz) || 1;
+  const side = rnd() < .5 ? -1 : 1, off = Math.max(b.hw, b.hl) + 7;
+  BROOKS.push(traceBrook(b.x + gx/L*45 - gz/L*side*off, b.z + gz/L*45 + gx/L*side*off, rnd()*9)); }
+for(let k = 0, tries = 0; k < 7 && tries < 400; tries++){ const x = (rnd()*2 - 1)*(HALF - 70), z = (rnd()*2 - 1)*(HALF - 70), h = baseH(x, z);
+  if(h > 80 && h < 140){ BROOKS.push(traceBrook(x, z, rnd()*9)); k++; } }
+for(const br of BROOKS) stampFlow(br, 4, true, (x, z) => nearBld(x, z, 1.2) || mapAt(x, z)[2] < 5);
+// [randonneur] GR paths from the car park past every buron, up to the Plomb du Cantal and the Puy Griou
+const BUR = blds.filter(b => b.kind);
+const PARKC = fromV(-79, valley(-79) - 35);
+function besideBld(b, from, to){ const dx = to[0] - from[0], dz = to[1] - from[1], L = Math.hypot(dx, dz) || 1, r = Math.max(b.hw, b.hl) + 6.5;
+  return [b.x - dz/L*r, b.z + dx/L*r]; }
+function route(list, sd){
+  const wps = list.map((it, i) => { if(Array.isArray(it)) return it;
+    const at = q => Array.isArray(q) ? q : [q.x, q.z];
+    return besideBld(it, at(list[i - 1] || [it.x - 10, it.z]), at(list[i + 1] || [it.x + 10, it.z])); });
+  const pts = [];
+  for(let w = 0; w < wps.length - 1; w++){ const [x0, z0] = wps[w], [x1, z1] = wps[w + 1], L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.ceil(L));
+    const nx = -(z1 - z0)/L, nz = (x1 - x0)/L;
+    for(let k = 0; k < n; k++){ const t = k/n, o = 7*Math.sin(Math.PI*t)*Math.sin(t*L/41 + sd + w);
+      pts.push([x0 + (x1 - x0)*t + nx*o, z0 + (z1 - z0)*t + nz*o]); } }
+  pts.push(wps[wps.length - 1]);
+  const cum = [0]; for(let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  return {pts, cum, L: cum[cum.length - 1]}; }
+const TRAILS = [route([PARKC, BUR[2], BUR[4], BUR[6], [290, 255]], 1), route([PARKC, BUR[1], BUR[5], [-296, -276]], 2),
+  route([BUR[0], BUR[2]], 3), route([BUR[3], PARKC], 4)];
+for(const T of TRAILS) stampTrail(T.pts);
+function trailPos(T, s){ s = clamp(s, 0, T.L - .01); let lo = 0, hi = T.cum.length - 1;
+  while(hi - lo > 1){ const m = (lo + hi) >> 1; if(T.cum[m] <= s) lo = m; else hi = m; }
+  const f = (s - T.cum[lo])/Math.max(1e-4, T.cum[hi] - T.cum[lo]), [x0, z0] = T.pts[lo], [x1, z1] = T.pts[hi];
+  return [x0 + (x1 - x0)*f, z0 + (z1 - z0)*f, x1 - x0, z1 - z0]; }
+// the chairlift climbs from the station towards the Plomb
+const liftA = fromV(10, valley(10) - 62), liftB = [255, 222];
+const liftL = Math.hypot(liftB[0] - liftA[0], liftB[1] - liftA[1]);
+const PN = Math.min(40, Math.round(liftL/40) + 1);
+const pyl = []; for(let k = 0; k < PN; k++){ const f = k/(PN - 1); pyl.push(groundH(liftA[0] + (liftB[0] - liftA[0])*f, liftA[1] + (liftB[1] - liftA[1])*f)); }
+function liftDist(x, z){ const ax = liftB[0] - liftA[0], az = liftB[1] - liftA[1];
+  const t = clamp(((x - liftA[0])*ax + (z - liftA[1])*az)/(liftL*liftL), 0, 1);
+  return Math.hypot(x - liftA[0] - ax*t, z - liftA[1] - az*t); }
+// two more pistes cut through the forest
+const pistes = [[fromV(-120, valley(-120) - 70), fromV(-60, valley(-60) - 230)], [fromV(140, valley(140) + 60), fromV(230, valley(230) + 240)]];
+const segDist = (x, z, [a, b]) => { const ax = b[0] - a[0], az = b[1] - a[1]; const t = clamp(((x - a[0])*ax + (z - a[1])*az)/(ax*ax + az*az), 0, 1); return Math.hypot(x - a[0] - ax*t, z - a[1] - az*t); };
+
+// trees: one per 5 m cell where the forest is: R = kind + size, G/B = place in the cell, A = ground height
+const TREES = new Float32Array(TREEN*TREEN*4);
+seed = 31;
+for(let j = 0; j < TREEN; j++) for(let i = 0; i < TREEN; i++){
+  const jx = (rnd() - .5)*.6, jz = (rnd() - .5)*.6, sz = rnd(), r1 = rnd(), r2 = rnd();
+  const x = -HALF + i*5 + 2.5 + jx, z = -HALF + j*5 + 2.5 + jz;
+  const m = mapAt(x, z), h = baseH(x, z);
+  if(m[2] < 9 || m[1] < 5 || m[0] < 3 || nearBld(x, z, 6) || brookD(x, z) < 3 || trailD(x, z) < 2.5 || liftDist(x, z) < 11 || pistes.some(p => segDist(x, z, p) < 14)) continue;
+  const band = smooth(6, 16, h)*(1 - smooth(62, 80, h));
+  const forest = band*smooth(.42, .58, vnoise(x/70, z/70));
+  const e = 1.5, slope = Math.hypot(baseH(x + e, z) - baseH(x - e, z), baseH(x, z + e) - baseH(x, z - e))/(2*e);
+  let kind = 0;
+  if(r1 < forest*.9) kind = h < 22 && r2 < .35 ? 2 : 1;
+  else if(r1 < .012) kind = r2 < .5 ? 2 : 1;
+  else if(h > 60 && slope > .32 && r1 < .07) kind = 3;
+  if(!kind) continue;
+  const o = (j*TREEN + i)*4;
+  TREES[o] = kind + sz*.98; TREES[o + 1] = jx; TREES[o + 2] = jz; TREES[o + 3] = groundH(x, z) - .15;
+}
+const treeAt = (x, z) => { const i = Math.floor((x + HALF)/5), j = Math.floor((z + HALF)/5);
+  if(i < 0 || j < 0 || i >= TREEN || j >= TREEN) return null; const o = (j*TREEN + i)*4; const k = Math.floor(TREES[o] + .01);
+  return k ? {kind: k, x: -HALF + i*5 + 2.5 + TREES[o + 1], z: -HALF + j*5 + 2.5 + TREES[o + 2], y: TREES[o + 3], s: .8 + .35*((TREES[o] + .001) % 1)} : null; };
+
+// gentians: one per 4 m cell on open pasture; R = 1 gentian, 2 golden, 0 eaten
+const GENT = new Float32Array(GENTN*GENTN*4);
+let gentTotal = 0;
+seed = 47;
+for(let j = 0; j < GENTN; j++) for(let i = 0; i < GENTN; i++){
+  const jx = (rnd() - .5)*1.6, jz = (rnd() - .5)*1.6, r1 = rnd(), r2 = rnd();
+  const x = -HALF + i*4 + 2 + jx, z = -HALF + j*4 + 2 + jz;
+  const h = baseH(x, z);
+  if(h < 18) continue;
+  const m = mapAt(x, z);
+  if(m[2] < 7 || m[1] < 4 || m[0] < 1.8 || nearBld(x, z, 4) || liftDist(x, z) < 3 || brookD(x, z) < 1.8 || trailD(x, z) < 1.5) continue;
+  if(treeAt(x, z) || treeAt(x + 2, z) || treeAt(x - 2, z) || treeAt(x, z + 2) || treeAt(x, z - 2)) continue;
+  const p = smooth(18, 40, h)*(.014 + .24*smooth(.4, .72, vnoise(x/34 + 9, z/34)));   // gentians grow in patches
+  if(r1 > p) continue;
+  const o = (j*GENTN + i)*4;
+  GENT[o] = r2 < .035 ? 2 : 1; GENT[o + 1] = jx; GENT[o + 2] = jz; GENT[o + 3] = groundH(x, z);
+  gentTotal++;
+}
+// [cepe] cèpes hide in the woods: at the edges and in the clearings, never against a trunk; R = 3
+let cepeTotal = 0; seed = 53;
+for(let j = 0; j < GENTN; j++) for(let i = 0; i < GENTN; i++){
+  const o = (j*GENTN + i)*4, jx = (rnd() - .5)*1.6, jz = (rnd() - .5)*1.6, r1 = rnd();
+  if(GENT[o] !== 0) continue;
+  const x = -HALF + i*4 + 2 + jx, z = -HALF + j*4 + 2 + jz;
+  let nt = 0, near = 1e9;
+  for(let a = -1; a <= 1; a++) for(let b = -1; b <= 1; b++){ const t = treeAt(x + a*5, z + b*5); if(t && t.kind < 3){ nt++; near = Math.min(near, Math.hypot(x - t.x, z - t.z)); } }
+  if(nt < 2 || nt > 7 || near < 2.6 || r1 > .3 || brookD(x, z) < 1.5 || trailD(x, z) < 1.2 || mapAt(x, z)[0] < 1.5) continue;
+  GENT[o] = 3; GENT[o + 1] = jx; GENT[o + 2] = jz; GENT[o + 3] = groundH(x, z); cepeTotal++;
+}
+
+// ------------------------------------------------------------------ GL plumbing
+let progScene, progCells, progScreen, vao, texMap, texTrees, texGent, texAtlas, texBrook, texGlyph;
+let fbG, gCol, gGeo, fbC, cTex, glowTex, sampN, sampL;
+const U = new Map();
+function compile(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function program(fsId){ const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, $('vs').textContent.trim()));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, $(fsId).textContent.trim()));
+  gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p; }
+const loc = (p, n) => { const k = p.__id + n; if(!U.has(k)) U.set(k, gl.getUniformLocation(p, n)); return U.get(k); };
+function tex(w, h, ifmt, fmt, type, data, filter){
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t; }
+function fbo(texs){ const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  texs.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+  gl.drawBuffers(texs.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f; }
+
+// glyph palette: the shape matcher may use any of these; strokes are kept for edges
+const PAL = " .'`,:;-_~^\"!|/\\()[]{}<>=+*?ilrt1jfcvxzsoaeun%&#@$80OQGDBMWNHAYTVLJ7Cmw";
+const gi = ch => PAL.indexOf(ch);
+let cssCell = (window.devicePixelRatio || 1) >= 1.5 ? 7 : 8, grid = {};
+function setupGrid(){
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.floor(innerWidth*dpr), Hh = Math.floor(innerHeight*dpr);
+  cv.width = W; cv.height = Hh;
+  const ch = Math.max(8, Math.round(cssCell*dpr)), cw = Math.max(5, Math.round(ch*.6));
+  const cols = Math.floor(W/cw), rows = Math.floor(Hh/ch);
+  grid = {W, H: Hh, cw, ch, cols, rows, dpr, off: [Math.floor((W - cols*cw)/2), Math.floor((Hh - rows*ch)/2)]};
+  // font atlas, 16 glyphs a row, one tile per palette glyph, measured for the shape matcher
+  const ac = document.createElement('canvas'); const ar = Math.ceil(PAL.length/16);
+  ac.width = 16*cw; ac.height = ar*ch;
+  const x = ac.getContext('2d', {willReadFrequently: true});
+  x.fillStyle = '#000'; x.fillRect(0, 0, ac.width, ac.height); x.fillStyle = '#fff';
+  x.font = `${Math.round(ch*.84)}px "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace`;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  for(let i = 0; i < PAL.length; i++) x.fillText(PAL[i], (i % 16)*cw + cw/2, Math.floor(i/16)*ch + ch*.54);
+  const img = x.getImageData(0, 0, ac.width, ac.height).data;
+  const GA = new Float32Array(96*3), GB = new Float32Array(96*3), GC = new Float32Array(96);
+  const reg = [];
+  for(let i = 0; i < PAL.length; i++){
+    const tx = (i % 16)*cw, ty = Math.floor(i/16)*ch; const r = [0, 0, 0, 0, 0, 0], n = [0, 0, 0, 0, 0, 0]; let tot = 0;
+    for(let yy = 0; yy < ch; yy++) for(let xx = 0; xx < cw; xx++){
+      const val = img[((ty + yy)*ac.width + tx + xx)*4]/255;
+      const k = Math.min(2, Math.floor((ch - 1 - yy)/ch*3))*2 + (xx < cw/2 ? 0 : 1);
+      r[k] += val; n[k]++; tot += val; }
+    reg.push(r.map((s, k) => s/n[k])); GC[i] = tot/(cw*ch); }
+  let mx = 0; reg.forEach(r => r.forEach(v => mx = Math.max(mx, v)));
+  reg.forEach((r, i) => { for(let k = 0; k < 3; k++){ GA[i*3 + k] = r[k]/mx; GB[i*3 + k] = r[k + 3]/mx; } });
+  const GT = new Float32Array(96*2*4);
+  for(let i = 0; i < 96; i++){ for(let k = 0; k < 3; k++){ GT[i*4 + k] = GA[i*3 + k]; GT[(96 + i)*4 + k] = GB[i*3 + k]; } GT[i*4 + 3] = GC[i]; }
+  if(texGlyph) gl.deleteTexture(texGlyph);
+  texGlyph = tex(96, 2, gl.RGBA32F, gl.RGBA, gl.FLOAT, GT, gl.NEAREST);
+  if(texAtlas) gl.deleteTexture(texAtlas);
+  texAtlas = tex(ac.width, ac.height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, ac, gl.NEAREST);
+  grid.atlasSize = [ac.width, ac.height];
+  // render targets
+  for(const t of [gCol, gGeo, cTex, glowTex]) if(t) gl.deleteTexture(t);
+  const gw = cols*2, gh = rows*3;
+  gCol = tex(gw, gh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST);
+  gGeo = tex(gw, gh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST);
+  cTex = tex(cols, rows, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST);
+  glowTex = tex(cols, rows, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR);
+  fbG = fbo([gCol, gGeo]); fbC = fbo([cTex, glowTex]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+function initGL(){
+  progScene = program('fs-scene'); progScene.__id = 's';
+  progCells = program('fs-cells'); progCells.__id = 'c';
+  progScreen = program('fs-screen'); progScreen.__id = 'x';
+  vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  texMap = tex(MAPN, MAPN, gl.RGBA16F, gl.RGBA, gl.FLOAT, MAP, gl.LINEAR);
+  texTrees = tex(TREEN, TREEN, gl.RGBA16F, gl.RGBA, gl.FLOAT, TREES, gl.NEAREST);
+  texGent = tex(GENTN, GENTN, gl.RGBA16F, gl.RGBA, gl.FLOAT, GENT, gl.NEAREST);
+  texBrook = tex(MAPN, MAPN, gl.RGBA16F, gl.RGBA, gl.FLOAT, BROOK, gl.LINEAR);
+  setupGrid();
+}
+function eatTexel(i, j){ gl.bindTexture(gl.TEXTURE_2D, texGent);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, i, j, 1, 1, gl.RGBA, gl.FLOAT, GENT.subarray((j*GENTN + i)*4, (j*GENTN + i)*4 + 4)); }
+
+// ------------------------------------------------------------------ [camera] isometric and orthographic: 34 degrees down,
+// turned in quarter steps with Q/E; it trails the cow on a soft spring and leans ahead of where she is going
+const cam = {x: 0, z: 0, y: 0, yaw: Math.PI*.25, yawT: Math.PI*.25, pitch: Math.PI/6, pitchT: Math.PI/6, scale: 50};
+function camBasis(){
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const F = [cp*Math.sin(cam.yaw), -sp, cp*Math.cos(cam.yaw)];
+  let R = [F[2], 0, -F[0]]; const l = Math.hypot(R[0], R[2]); R = [R[0]/l, 0, R[2]/l];
+  const Uu = [F[1]*R[2] - F[2]*R[1], F[2]*R[0] - F[0]*R[2], F[0]*R[1] - F[1]*R[0]];
+  return {F, R, U: Uu}; }
+function project(x, y, z, B){
+  const dx = x - cam.x, dy = y - (cam.y + .8), dz = z - cam.z;
+  const sx = (dx*B.R[0] + dy*B.R[1] + dz*B.R[2])*cam.scale*grid.dpr + grid.W/2;
+  const sy = (dx*B.U[0] + dy*B.U[1] + dz*B.U[2])*cam.scale*grid.dpr + grid.H/2;
+  const depth = dx*B.F[0] + dy*B.F[1] + dz*B.F[2];
+  return [sx, sy, depth]; }
+
+// ------------------------------------------------------------------ the herd
+const cows = [];
+function spawnCow(kind, x, z){ cows.push({kind, x, z, y: groundH(x, z), h: rnd()*TAU, vx: 0, vz: 0, vy: 0, air: 0, ph: rnd()*TAU,
+  walk: 0, head: 0, eatT: 0, target: null, think: 0, bump: 0, flip: 0, pitch: 0, climb: 0, dj: 0, on: null, mooCd: 0, wet: false, wetCd: 0}); }
+// [world] the day starts beside the buron with the richest gentian patch, half the herd grazing nearby
+const SPAWN = (() => { let best = -1, out = fromV(-70, valley(-70) - 125);
+  for(const b of blds){ if(!b.kind) continue; let n = 0, cx = 0, cz = 0;
+    const i0 = Math.max(0, Math.floor((b.x - 30 + HALF)/4)), i1 = Math.min(GENTN - 1, Math.floor((b.x + 30 + HALF)/4));
+    const j0 = Math.max(0, Math.floor((b.z - 30 + HALF)/4)), j1 = Math.min(GENTN - 1, Math.floor((b.z + 30 + HALF)/4));
+    for(let j = j0; j <= j1; j++) for(let i = i0; i <= i1; i++){ const g = GENT[(j*GENTN + i)*4]; if(g > 0 && g < 2.5){ n++; cx += -HALF + i*4 + 2; cz += -HALF + j*4 + 2; } }
+    if(n > best){ best = n; const dx = cx/Math.max(n, 1) - b.x, dz = cz/Math.max(n, 1) - b.z, l = Math.hypot(dx, dz) || 1;
+      out = [b.x + dx/l*9, b.z + dz/l*9]; } }
+  return out; })();
+
+// [voiture] cars: a row parked at the station, two driving the valley road; they stop and toot for cows and hikers
+const PAINT = [[.86, .13, .1], [.94, .94, .9], [.16, .36, .82], [.96, .8, .12], [.2, .56, .3], [.55, .58, .62], [.14, .14, .16], [.92, .46, .1]];
+const RP = roadPts.filter(([x, z]) => Math.abs(x) < HALF - 25 && Math.abs(z) < HALF - 25);
+const cars = [], hikers = [];
+function makeCars(){ cars.length = 0; seed = 71;
+  for(let k = 0; k < 10; k++){ if(rnd() < .3) continue;
+    const vx = -94 + k*3.4, [x, z] = fromV(vx, valley(vx) - 27), t = fromV(vx + 1, valley(vx + 1) - 27);
+    const h = Math.atan2(t[0] - x, t[1] - z) + (rnd() < .5 ? Math.PI/2 : -Math.PI/2);
+    cars.push({x, z, y: groundH(x, z), h, vx: 0, vz: 0, paint: PAINT[k % PAINT.length], moving: false, visited: false}); }
+  for(let k = 0; k < 2; k++){ const c = {x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, paint: PAINT[(k*3 + 2) % 8], moving: true, visited: false,
+    s: RP.length*(k ? .3 : .62), dir: k ? 1 : -1, sp: 8, honk: 0}; placeCar(c, 0); cars.push(c); } }
+function placeCar(c, dt){
+  const i = clamp(Math.floor(c.s), 0, RP.length - 2), f = c.s - i, [x0, z0] = RP[i], [x1, z1] = RP[i + 1];
+  let dx = (x1 - x0)*c.dir, dz = (z1 - z0)*c.dir; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+  const nx = x0 + (x1 - x0)*f + dz*1.7, nz = z0 + (z1 - z0)*f - dx*1.7;      // keep to the right-hand lane
+  if(dt){ c.vx = clamp((nx - c.x)/dt, -12, 12); c.vz = clamp((nz - c.z)/dt, -12, 12); }
+  c.x = nx; c.z = nz; c.y = groundH(nx, nz); c.h = Math.atan2(dx, dz); }
+// [randonneur] hikers walk the paths, pause to let a cow by, wave back at a moo, and photograph a backflip
+function makeHikers(){ hikers.length = 0; seed = 83;
+  let bt = 0, bs = 0, bd = 1e9;
+  TRAILS.forEach((T, ti) => { for(let k = 0; k < T.pts.length; k += 3){ const d = Math.hypot(T.pts[k][0] - SPAWN[0], T.pts[k][1] - SPAWN[1]); if(d < bd){ bd = d; bt = ti; bs = T.cum[k]; } } });
+  const add = (ti, s, dir) => hikers.push({T: TRAILS[ti], s, dir, sp: 1.05 + rnd()*.35, jk: hikers.length % 6, ph: rnd()*TAU, walk: 1, pose: 0, poseT: 0, flashAt: 0, flashT: 0, greeted: false, x: 0, z: 0, y: 0, h: 0});
+  add(bt, bs + 16, -1); add(bt, bs + 18.5, -1); add(bt, Math.max(0, bs - 24), 1);
+  while(hikers.length < 10){ const ti = Math.floor(rnd()*TRAILS.length), s = rnd()*TRAILS[ti].L, dir = rnd() < .5 ? 1 : -1;
+    add(ti, s, dir); if(rnd() < .5 && hikers.length < 10) add(ti, s - 2.5*dir, dir); }
+  for(const h of hikers){ const [x, z, dx, dz] = trailPos(h.T, h.s); h.x = x; h.z = z; h.y = groundH(x, z); h.h = Math.atan2(dx*h.dir, dz*h.dir); } }
+
+function newDay(){
+  for(let j = 0; j < GENTN; j++) for(let i = 0; i < GENTN; i++){ const o = (j*GENTN + i)*4; if(GENT[o] < 0) GENT[o] = -GENT[o]; }
+  if(texGent){ gl.bindTexture(gl.TEXTURE_2D, texGent); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GENTN, GENTN, gl.RGBA, gl.FLOAT, GENT); }
+  makeCars(); makeHikers(); for(const b of blds) b.visited = false;
+  cows.length = 0; seed = 101;
+  const [sx, sz] = SPAWN;
+  spawnCow(0, sx, sz);
+  for(let k = 0, n = 0; n < 6 && k < 60; k++){ const a = rnd()*TAU, r = 7 + rnd()*20, x = sx + Math.cos(a)*r, z = sz + Math.sin(a)*r;
+    if(nearBld(x, z, 2.5) || solid(x, z) || support(x, z).on) continue; spawnCow(rnd() < .25 ? 2 : 1, x, z); n++; }
+  for(let k = 0; k < 7; k++){ const vx = -260 + rnd()*520, ac = (rnd() < .5 ? -1 : 1)*(70 + rnd()*150); const [x, z] = fromV(vx, valley(vx) + ac); spawnCow(rnd() < .2 ? 2 : 1, x, z); }
+  Object.assign(game, {score: 0, eaten: 0, combo: 0, lastEat: -9, t: 0, rivals: 0, golds: 0, cepes: 0, lastCepe: -9, flips: 0, flipChorus: 0, bestChorus: 0,
+    roofs: 0, carTops: 0, photos: 0, hello: 0, splashes: 0, summits: 0, plomb: false, griou: false, surfT: 0, timers: []});
+  newQuests();
+  cam.x = sx; cam.z = sz; cam.y = cows[0].y; drawMapBase();
+}
+const game = {state: 'intro', t: 0, score: 0, eaten: 0, combo: 0, lastEat: -9, rivals: 0, sound: true, timers: [], quests: []};
+const later = (dt, fn) => game.timers.push({at: game.t + dt, fn});
+function award(pts, text, x, y, z, color = '#ffd24a'){ game.score += pts; if(text) pop(x, y, z, text, color); }
+
+// [defis] four challenges a day, each worth 100: the first is always grazing, three are drawn from the rest
+const POOL = [
+  {t: 'Graze 25 gentians', n: 25, v: () => game.eaten},
+  {t: 'Eat a golden gentian', n: 1, v: () => game.golds},
+  {t: 'Find 3 cèpes in the woods', n: 3, v: () => game.cepes},
+  {t: 'Backflip with 3 cows mooing back', n: 3, v: () => game.bestChorus},
+  {t: 'Climb onto a buron roof', n: 1, v: () => game.roofs},
+  {t: 'Jump onto a car', n: 1, v: () => game.carTops},
+  {t: 'Get photographed by hikers', n: 1, v: () => game.photos},
+  {t: 'Moo bonjour to 2 hikers', n: 2, v: () => game.hello},
+  {t: 'Splash through 3 brooks', n: 3, v: () => game.splashes},
+  {t: 'Reach the Plomb or the Griou summit', n: 1, v: () => game.summits}];
+function newQuests(){ const rest = POOL.slice(1).map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(e => e[1]);
+  game.quests = [POOL[0], ...rest.slice(0, 3)].map(q => ({...q, done: false})); drawQuests(); }
+function checkQuests(){ const p = cows[0];
+  for(const q of game.quests) if(!q.done && q.v() >= q.n){ q.done = true; award(100, 'challenge done! +100', p.x, p.y + 3, p.z, '#9cf0b0'); fanfare(); drawQuests(); } }
+function drawQuests(){ $('qList').innerHTML = game.quests.map(q => `<div class="q${q.done ? ' done' : ''}"><span>${q.done ? '[x]' : '[ ]'} ${q.t}</span><b>${Math.min(q.v(), q.n)}/${q.n}</b></div>`).join(''); }
+
+// ------------------------------------------------------------------ input
+// arrows or WASD walk her across the screen; tapping a direction twice breaks into a gallop until you let go
+const keys = {}, lastTap = {};
+const MOVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
+let gallop = false, wantJump = false, wantMoo = false, stick = [0, 0], stickId = null;
+const ACT = {
+  rotL: () => cam.yawT -= Math.PI/2, rotR: () => cam.yawT += Math.PI/2,
+  tiltU: () => cam.pitchT = Math.min(1.05, cam.pitchT + .1), tiltD: () => cam.pitchT = Math.max(.3, cam.pitchT - .1),
+  zoomI: () => cam.scale = Math.min(90, cam.scale*1.15), zoomO: () => cam.scale = Math.max(14, cam.scale/1.15),
+  finer: () => { cssCell = Math.max(6, cssCell - 1); setupGrid(); }, coarser: () => { cssCell = Math.min(16, cssCell + 1); setupGrid(); },
+  keys: () => { const k = $('keys'), min = !k.classList.toggle('min'); $('kmin').textContent = min ? 'H hide' : 'H show'; $('kmin').setAttribute('aria-expanded', String(min)); }};
+addEventListener('keydown', e => {
+  if(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+  if(MOVE.includes(e.code) && !e.repeat){ const now = performance.now(); if(now - (lastTap[e.code] || 0) < 300) gallop = true; lastTap[e.code] = now; }
+  keys[e.code] = true;
+  if(e.repeat) return;
+  const map = {KeyQ: 'rotL', KeyE: 'rotR', KeyR: 'tiltU', KeyF: 'tiltD', KeyZ: 'zoomI', KeyX: 'zoomO', Equal: 'finer', NumpadAdd: 'finer', Minus: 'coarser', NumpadSubtract: 'coarser', KeyH: 'keys', Slash: 'keys'};
+  if(map[e.code]) ACT[map[e.code]]();
+  if(e.code === 'KeyB') game.sound = !game.sound;
+  if(e.code === 'KeyM') wantMoo = true;
+  if(e.code === 'KeyP' && (game.state === 'play' || game.state === 'pause')) game.state = game.state === 'play' ? 'pause' : 'play';
+  if(e.code === 'Space') wantJump = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for(const k in keys) keys[k] = false; });
+document.querySelectorAll('#keys [data-a]').forEach(b => b.addEventListener('click', () => ACT[b.dataset.a]()));
+$('kmin').addEventListener('click', () => ACT.keys());
+if(matchMedia('(pointer:coarse)').matches) ACT.keys();   // on phones the card starts folded
+const st = $('stick'), kn = $('knob');
+st.addEventListener('pointerdown', e => { stickId = e.pointerId; st.setPointerCapture(e.pointerId); moveStick(e); });
+st.addEventListener('pointermove', e => { if(e.pointerId === stickId) moveStick(e); });
+const endStick = () => { stickId = null; stick = [0, 0]; kn.style.transform = ''; };
+st.addEventListener('pointerup', endStick); st.addEventListener('pointercancel', endStick);
+function moveStick(e){ const r = st.getBoundingClientRect(); let dx = (e.clientX - r.left - r.width/2)/(r.width/2), dy = (e.clientY - r.top - r.height/2)/(r.height/2);
+  const l = Math.hypot(dx, dy); if(l > 1){ dx /= l; dy /= l; } stick = [dx, -dy]; kn.style.transform = `translate(${dx*46}px,${dy*46}px)`; }
+$('jump').addEventListener('pointerdown', e => { e.preventDefault(); wantJump = true; });
+$('mooB').addEventListener('pointerdown', e => { e.preventDefault(); wantMoo = true; });
+
+// ------------------------------------------------------------------ sound: a sonnaille on her collar, chewing, the herd
+let AC = null;
+function tone(f, dur, type = 'sine', vol = .08, glide = 0){
+  if(!AC || !game.sound) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t); if(glide) o.frequency.exponentialRampToValueAtTime(f*glide, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + .02); }
+const bell = (v = .05) => { const f = 1180 + Math.random()*120; tone(f, .5, 'sine', v); tone(f*2.76, .25, 'sine', v*.4); };
+const chomp = () => { tone(180, .08, 'square', .05, .6); setTimeout(() => tone(150, .07, 'square', .04, .6), 90); };
+const moo = (pitch = 1, vol = 1) => { tone(150*pitch, .9, 'sawtooth', .05*vol, .7); tone(225*pitch, .9, 'sine', .03*vol, .7); };
+function noiseHit(dur, vol, freq, q = 1){ if(!AC || !game.sound) return;
+  const n = Math.floor(AC.sampleRate*dur), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for(let i = 0; i < n; i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/n, 2);
+  const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+  src.connect(f).connect(g).connect(AC.destination); src.start(); }
+const horn = () => { tone(392, .22, 'square', .03); setTimeout(() => tone(330, .3, 'square', .03), 230); };
+const shutter = () => { noiseHit(.04, .5, 3000, 2); setTimeout(() => noiseHit(.03, .4, 2200, 2), 70); };
+const splash = () => noiseHit(.35, .35, 900, .7);
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .25, 'triangle', .05), i*110));
+
+// ------------------------------------------------------------------ [climb] everything but the trees can be climbed:
+// stone walls, burons, chalets, cars, boulders, even the lift pylons. She steps up 55 cm without thinking,
+// scrambles up anything taller while you keep pushing into it, and stands on whatever is on top
+function solid(x, z){
+  for(let a = -1; a <= 1; a++) for(let b = -1; b <= 1; b++){ const t = treeAt(x + a*5, z + b*5); if(t && t.kind < 3 && Math.hypot(x - t.x, z - t.z) < .9*t.s + .5) return true; }
+  for(const h of hikers) if(Math.hypot(x - h.x, z - h.z) < .65) return true;
+  return Math.abs(x) > HALF - 18 || Math.abs(z) > HALF - 18;
+}
+function support(x, z){
+  let y = groundH(x, z), on = null;
+  if(mapAt(x, z)[0] < .45){ y += 1.0; on = 'wall'; }
+  for(const b of blds){ const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z;
+    const lx = c*dx - s*dz, lz = s*dx + c*dz, ex = b.hw + .6;
+    if(Math.abs(lx) < ex && Math.abs(lz) < b.hl + .5){ const top = b.gy + b.wh + b.hw*(b.kind ? .6 : .9)*(1 - Math.abs(lx)/ex); if(top > y){ y = top; on = b; } } }
+  for(const k of cars){ const c = Math.cos(k.h), s = Math.sin(k.h), dx = x - k.x, dz = z - k.z;
+    const lx = c*dx - s*dz, lz = s*dx + c*dz;
+    if(Math.abs(lx) < .92 && Math.abs(lz) < 2.15){ const top = k.y + (Math.abs(lz + .2) < 1.02 && Math.abs(lx) < .82 ? 1.52 : 1.0); if(top > y){ y = top; on = k; } } }
+  for(let a = -1; a <= 1; a++) for(let b = -1; b <= 1; b++){ const t = treeAt(x + a*5, z + b*5);
+    if(t && t.kind === 3){ const qx = (x - t.x)/(1.3*t.s), qz = (z - t.z)/(1.05*t.s), e = 1 - qx*qx - qz*qz;
+      if(e > 0){ const top = t.y + (.25 + .85*Math.sqrt(e))*t.s; if(top > y){ y = top; on = 'rock'; } } } }
+  if(liftDist(x, z) < 1.2) for(let k = 0; k < PN; k++){ const f = k/(PN - 1);
+    if(Math.hypot(x - liftA[0] - (liftB[0] - liftA[0])*f, z - liftA[1] - (liftB[1] - liftA[1])*f) < .7 && pyl[k] + 9.15 > y){ y = pyl[k] + 9.15; on = 'pylon'; } }
+  return {y, on};
+}
+// [walk] she turns toward where you point and speeds up to a walk, or a gallop; slower uphill and in water
+function moveCow(c, ix, iz, run, dt, player){
+  const want = Math.hypot(ix, iz) > .05;
+  const g = groundH(c.x, c.z);
+  const fx = Math.sin(c.h), fz = Math.cos(c.h);
+  const grade = (groundH(c.x + fx*1.5, c.z + fz*1.5) - g)/1.5;
+  const m = mapAt(c.x, c.z), inWater = (m[1] < 2.3 || (brookD(c.x, c.z) < 1.1 && m[2] > 5)) && c.y - g < .3;
+  const vmax = (run ? 7.8 : 4.2)*clamp(1 - grade*1.3, .35, 1.25)*(inWater ? .55 : 1);
+  if(want){ const th = Math.atan2(ix, iz); let d = th - c.h; d = Math.atan2(Math.sin(d), Math.cos(d)); c.h += clamp(d, -7*dt, 7*dt); }
+  const sp = Math.hypot(c.vx, c.vz);
+  const target = want ? vmax*Math.min(1, Math.hypot(ix, iz)) : 0;
+  const ns = sp + clamp(target - sp, -14*dt, 9*dt);
+  c.vx = Math.sin(c.h)*ns; c.vz = Math.cos(c.h)*ns;
+  // [jump] up at 6.6 m/s and gravity pulls her back; in the air her legs tuck
+  if(c.climb > 0) c.climb -= dt; else c.vy -= 18*dt;
+  c.y += c.vy*dt;
+  const probe = (x, z) => { if(solid(x, z)) return {ok: false, dh: 0}; const dh = support(x, z).y - c.y; return {ok: dh <= (c.air ? .45 : .55), dh}; };
+  const nx = c.x + c.vx*dt, nz = c.z + c.vz*dt, pr = probe(nx, nz);
+  if(pr.ok){ c.x = nx; c.z = nz; }
+  else if(pr.dh > 0 && want && (player || pr.dh < 1.3)){           // too tall to step onto: scramble up the face
+    c.y = Math.min(c.y + 3.6*dt, support(nx, nz).y); c.vy = 0; c.climb = .12; c.air = 0;
+  } else {
+    if(probe(nx, c.z).ok){ c.x = nx; c.vz *= .3; } else if(probe(c.x, nz).ok){ c.z = nz; c.vx *= .3; } else { c.vx *= -.2; c.vz *= -.2; }
+  }
+  const S = support(c.x, c.z);
+  if(c.climb <= 0){
+    if(c.y <= S.y || (c.vy <= 0 && c.y - S.y < .3 && !c.air)){ if(c.air && player) land(c, S); c.y = S.y; c.vy = 0; c.air = 0; c.dj = 0; c.on = S.on; }
+    else { c.air = 1; c.on = null; }
+  }
+  if(c.on && c.on.paint && !c.air){ c.x += c.on.vx*dt; c.z += c.on.vz*dt; }   // riding a car
+  c.walk = clamp(Math.hypot(c.vx, c.vz)/4, 0, 1);
+  c.ph += Math.hypot(c.vx, c.vz)*dt*3.4;
+  c.pitch += ((c.climb > 0 ? .8 : 0) - c.pitch)*Math.min(1, dt*10);
+  c.wetNow = inWater;
+}
+// [flip] Space jumps; Space again in the air is a backflip with a big moo. Cows nearby moo back (15 each),
+// hikers nearby photograph it (40 each)
+function jumpPressed(){
+  const p = cows[0];
+  if(!p.air || p.climb > 0){ p.vy = 6.6; p.air = 1; p.climb = 0; p.dj = 0; tone(330, .18, 'triangle', .04, 1.8); return; }
+  if(p.dj) return;
+  p.dj = 1; p.vy = 7.6; p.flip = .001; game.flipChorus = 0; moo(1.05); pop(p.x, p.y + 2.6, p.z, 'MEUUUH!', '#ffb08a');
+  let n = 0;
+  for(const c of cows.slice(1)){ if(Math.hypot(c.x - p.x, c.z - p.z) > 14) continue; const k = n++;
+    later(.3 + k*.26 + Math.random()*.12, () => { moo(.7 + Math.random()*.55, .7); award(15, 'meuh! +15', c.x, c.y + 2.3, c.z, '#e8a07a');
+      game.flipChorus++; game.bestChorus = Math.max(game.bestChorus, game.flipChorus); c.h = Math.atan2(p.x - c.x, p.z - c.z); if(!c.air){ c.vy = 4.2; c.air = 1; } }); }
+  for(const h of hikers) if(Math.hypot(h.x - p.x, h.z - p.z) < 18){ h.poseT = 1.9; h.flashAt = game.t + .45 + Math.random()*.4; }
+}
+function flipDone(p){ game.flips++; award(25, 'backflip! +25', p.x, p.y + 2.8, p.z, '#ffd24a'); }
+function land(p, S){
+  if(p.flip > 0){ if(p.flip > TAU*.7) flipDone(p); else pop(p.x, p.y + 2.4, p.z, 'oof', '#c8b0a0'); p.flip = 0; }
+}
+function playerMoo(){
+  const p = cows[0]; moo(1); pop(p.x, p.y + 2.4, p.z, 'meuh!', '#e8a07a');
+  let n = 0;
+  for(const c of cows.slice(1)){ if(Math.hypot(c.x - p.x, c.z - p.z) > 11 || c.mooCd > 0) continue; c.mooCd = 6; const k = n++;
+    later(.35 + k*.3 + Math.random()*.15, () => { moo(.75 + Math.random()*.5, .6); award(5, 'meuh! +5', c.x, c.y + 2.3, c.z, '#e8a07a'); c.h = Math.atan2(p.x - c.x, p.z - c.z); }); }
+  for(const h of hikers){ if(h.greeted || Math.hypot(h.x - p.x, h.z - p.z) > 9) continue; h.greeted = true; h.poseT = 1.4; game.hello++;
+    later(.5, () => award(10, 'bonjour ! +10', h.x, h.y + 2.1, h.z, '#9fd8ff')); }
+}
+// [graze] her head dips to a gentian within reach of her muzzle; a quick run of mouthfuls builds a combo
+function eatNear(c, isPlayer){
+  const mx = c.x + Math.sin(c.h)*1.5, mz = c.z + Math.cos(c.h)*1.5;
+  const ci = Math.floor((mx + HALF)/4), cj = Math.floor((mz + HALF)/4);
+  for(let b = -1; b <= 1; b++) for(let a = -1; a <= 1; a++){
+    const i = ci + a, j = cj + b; if(i < 0 || j < 0 || i >= GENTN || j >= GENTN) continue;
+    const o = (j*GENTN + i)*4; if(GENT[o] <= 0) continue;
+    const gx = -HALF + i*4 + 2 + GENT[o + 1], gz = -HALF + j*4 + 2 + GENT[o + 2];
+    if(Math.hypot(mx - gx, mz - gz) > 1.45 || c.y - GENT[o + 3] > 1.6) continue;
+    const kind = GENT[o], gold = kind > 1.5 && kind < 2.5, cepe = kind > 2.5;
+    if(cepe && !isPlayer) continue;
+    GENT[o] = -GENT[o]; eatTexel(i, j); c.eatT = .45;
+    if(isPlayer && cepe){ game.cepes++; game.lastCepe = game.t; award(30, 'cèpe! +30', gx, GENT[o + 3] + 1.2, gz, '#f0c090'); chomp(); tone(660, .15, 'triangle', .04); return true; }
+    if(isPlayer){ if(gold) game.golds++;
+      game.combo = game.t - game.lastEat < 2.6 ? Math.min(5, game.combo + 1) : 1; game.lastEat = game.t;
+      const pts = (gold ? 50 : 10)*game.combo; game.score += pts; game.eaten++;
+      pop(gx, GENT[o + 3] + 1.6, gz, (gold ? 'golden! ' : '') + '+' + pts + (game.combo > 1 ? ' ×' + game.combo : ''), gold ? '#fff2a0' : '#ffd24a');
+      chomp(); if(gold) { tone(880, .2, 'triangle', .05); setTimeout(() => tone(1320, .3, 'triangle', .05), 120); }
+      markMap(gx, gz);
+    } else { game.rivals++; markMap(gx, gz); }
+    return true;
+  }
+  return false;
+}
+// [herd] the other Salers wander, graze where the gentians are thick, and shove back if you barge into them
+function herd(c, dt){
+  c.think -= dt;
+  if(c.think < 0){ c.think = 2 + Math.random()*4;
+    let best = null, bd = 18;
+    const ci = Math.floor((c.x + HALF)/4), cj = Math.floor((c.z + HALF)/4);
+    for(let b = -4; b <= 4; b++) for(let a = -4; a <= 4; a++){ const i = ci + a, j = cj + b; if(i < 0 || j < 0 || i >= GENTN || j >= GENTN) continue;
+      const o = (j*GENTN + i)*4; if(GENT[o] <= 0 || GENT[o] > 2.5) continue; const gx = -HALF + i*4 + 2, gz = -HALF + j*4 + 2, d = Math.hypot(gx - c.x, gz - c.z); if(d < bd){ bd = d; best = [gx, gz]; } }
+    c.target = best && Math.random() < .55 ? best : (Math.random() < .5 ? null : [c.x + (Math.random() - .5)*30, c.z + (Math.random() - .5)*30]);
+  }
+  let ix = 0, iz = 0;
+  if(c.target && c.eatT <= 0){ const dx = c.target[0] - c.x, dz = c.target[1] - c.z, d = Math.hypot(dx, dz); if(d > 1.2){ ix = dx/d*.45; iz = dz/d*.45; } else c.target = null; }
+  moveCow(c, ix, iz, false, dt, false);
+  c.mooCd -= dt;
+  if(Math.random() < dt*1.2) eatNear(c, false);
+}
+
+// ------------------------------------------------------------------ popups, map, code panel
+const pops = $('pops');
+function pop(x, y, z, text, color){ const B = camBasis(); const [sx, sy] = project(x, y, z, B);
+  const d = document.createElement('div'); d.className = 'pop'; d.textContent = text; d.style.color = color;
+  d.style.left = (sx/grid.dpr) + 'px'; d.style.top = ((grid.H - sy)/grid.dpr) + 'px'; pops.appendChild(d); setTimeout(() => d.remove(), 1150); }
+// the map is drawn on a hidden 2D canvas and shown through the GL screen pass, so nothing sits over the GL canvas
+const mapC = document.createElement('canvas'); mapC.width = mapC.height = 352; const mctx = mapC.getContext('2d'); let miniTex = null; let mapBase = null;
+const toMap = (x, z) => [(x + HALF)/(2*HALF)*352, 352 - (z + HALF)/(2*HALF)*352];
+function drawMapBase(){
+  const img = mctx.createImageData(352, 352), d = img.data;
+  for(let py = 0; py < 352; py++) for(let px = 0; px < 352; px++){
+    const x = -HALF + (px + .5)/352*2*HALF, z = HALF - (py + .5)/352*2*HALF;
+    const h = baseH(x, z), e = 3, sh = clamp(.6 + (baseH(x - e, z) - baseH(x + e, z) + baseH(x, z + e) - baseH(x, z - e))*.08, .25, 1.1);
+    const m = mapAt(x, z); const t = treeAt(x, z);
+    let c = h > 70 ? [120, 128, 80] : [60, 112, 48];
+    if(t) c = t.kind === 3 ? [110, 108, 104] : [24, 64, 34];
+    if(m[0] < 1) c = [150, 145, 135]; if(trailD(x, z) < 1.4) c = [185, 150, 100]; if(m[1] < 2.5 || (brookD(x, z) < 1.4 && m[2] > 5)) c = [60, 130, 210]; if(m[2] < 3.5) c = [90, 90, 96];
+    const o = (py*352 + px)*4; d[o] = c[0]*sh; d[o + 1] = c[1]*sh; d[o + 2] = c[2]*sh; d[o + 3] = 255; }
+  for(let j = 0; j < GENTN; j++) for(let i = 0; i < GENTN; i++){ const o = (j*GENTN + i)*4; if(GENT[o] > 0 && GENT[o] < 2.5){
+    const [px, py] = toMap(-HALF + i*4 + 2, -HALF + j*4 + 2); const q = (Math.floor(py)*352 + Math.floor(px))*4; d[q] = 255; d[q + 1] = 205; d[q + 2] = 60; } }
+  mapBase = img; }
+function markMap(x, z){ const [px, py] = toMap(x, z); const q = (Math.floor(py)*352 + Math.floor(px))*4; const d = mapBase.data; d[q] = 70; d[q + 1] = 110; d[q + 2] = 50; }
+function drawMap(){
+  mctx.putImageData(mapBase, 0, 0);
+  for(const b of blds){ const [x, y] = toMap(b.x, b.z); mctx.fillStyle = b.kind ? '#b9b2a6' : '#fff'; mctx.fillRect(x - 3, y - 3, 6, 6); }
+  mctx.strokeStyle = '#c9ccd2'; mctx.setLineDash([4, 3]); mctx.beginPath(); mctx.moveTo(...toMap(...liftA)); mctx.lineTo(...toMap(...liftB)); mctx.stroke(); mctx.setLineDash([]);
+  for(const c of cars){ const [x, y] = toMap(c.x, c.z); mctx.fillStyle = `rgb(${c.paint.map(v => v*255|0)})`; mctx.fillRect(x - 2, y - 2, 4, 4); }
+  for(const h of hikers){ const [x, y] = toMap(h.x, h.z); mctx.fillStyle = '#9fd8ff'; mctx.fillRect(x - 1.5, y - 1.5, 3, 3); }
+  for(const c of cows.slice(1)){ const [x, y] = toMap(c.x, c.z); mctx.fillStyle = c.kind === 2 ? '#222' : '#a3401c'; mctx.fillRect(x - 2.5, y - 2.5, 5, 5); }
+  const p = cows[0]; const [x, y] = toMap(p.x, p.z);
+  mctx.save(); mctx.translate(x, y); mctx.rotate(p.h); mctx.fillStyle = '#ff6a3a'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5;
+  mctx.beginPath(); mctx.moveTo(0, -9); mctx.lineTo(6, 7); mctx.lineTo(-6, 7); mctx.closePath(); mctx.fill(); mctx.stroke(); mctx.restore();
+}
+// ------------------------------------------------------------------ update and draw
+function update(dt){
+  game.t += dt;
+  const p = cows[0], B = camBasis();
+  const fg = [B.F[0], B.F[2]], lf = Math.hypot(fg[0], fg[1]); fg[0] /= lf; fg[1] /= lf;
+  const rg = [B.R[0], B.R[2]];
+  let iy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + stick[1];
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick[0];
+  if(!MOVE.some(k => keys[k]) && Math.hypot(stick[0], stick[1]) < .1) gallop = false;
+  const run = gallop || keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick[0], stick[1]) > .92;
+  if(wantJump) jumpPressed(); wantJump = false;
+  if(wantMoo) playerMoo(); wantMoo = false;
+  moveCow(p, fg[0]*iy + rg[0]*ix, fg[1]*iy + rg[1]*ix, run, dt, true);
+  if(p.flip > 0){ p.flip += dt*TAU/.62; if(p.flip >= TAU){ p.flip = 0; flipDone(p); } }
+  if(p.eatT > 0) p.eatT -= dt; else eatNear(p, true);
+  for(const c of cows.slice(1)){ if(c.eatT > 0) c.eatT -= dt; herd(c, dt);
+    const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+    if(d < 2.3 && d > 1e-3 && Math.abs(c.y - p.y) < 1.2){ const nx = dx/d, nz = dz/d, push = (2.3 - d)*.5;
+      c.x += nx*push; c.z += nz*push; p.x -= nx*push; p.z -= nz*push;
+      if(c.bump <= 0 && Math.hypot(p.vx, p.vz) > 2.5){ moo(); pop(c.x, c.y + 2.2, c.z, 'meuh!', '#e8a07a'); c.bump = 2; c.h = Math.atan2(nx, nz); c.target = [c.x + nx*12, c.z + nz*12]; } }
+    c.bump -= dt; }
+  // cars drive the valley road and wait, tooting, for anything standing in their lane
+  for(const c of cars){ if(!c.moving) continue;
+    const fx = Math.sin(c.h), fz = Math.cos(c.h); let wait = false;
+    for(const o of cows) { const rx = o.x - c.x, rz = o.z - c.z, a = rx*fx + rz*fz; if(a > 1.8 && a < 9 && Math.abs(rx*fz - rz*fx) < 2.3) wait = true; }
+    for(const o of hikers){ const rx = o.x - c.x, rz = o.z - c.z, a = rx*fx + rz*fz; if(a > 1.8 && a < 9 && Math.abs(rx*fz - rz*fx) < 2.3) wait = true; }
+    c.sp += clamp((wait ? 0 : 8.5) - c.sp, -16*dt, 3*dt);
+    c.honk -= dt; if(wait && c.honk <= 0){ c.honk = 3.2; if(Math.hypot(c.x - p.x, c.z - p.z) < 45){ horn(); pop(c.x, c.y + 2.2, c.z, 'tuut tuut', '#cfd6df'); } }
+    c.s += c.dir*c.sp*dt; if(c.s < 1 || c.s > RP.length - 2){ c.dir = -c.dir; c.s = clamp(c.s, 1, RP.length - 2); }
+    placeCar(c, dt); }
+  // hikers
+  for(const h of hikers){
+    const dp = Math.hypot(p.x - h.x, p.z - h.z);
+    if(h.flashAt && game.t >= h.flashAt){ h.flashAt = 0; h.flashT = .2; shutter(); game.photos++; award(40, 'clic! +40', h.x, h.y + 2.2, h.z, '#ffffff'); }
+    if(h.flashT > 0) h.flashT -= dt;
+    if(h.poseT > 0 || dp < 3.4){ if(h.poseT > 0) h.poseT -= dt; h.walk = 0; h.h = Math.atan2(p.x - h.x, p.z - h.z); }
+    else { h.walk = 1; h.s += h.dir*h.sp*dt; if(h.s <= 0 || h.s >= h.T.L){ h.dir = -h.dir; h.s = clamp(h.s, 0, h.T.L); } }
+    h.ph += h.walk*h.sp*dt*5.2;
+    const [x, z, dx, dz] = trailPos(h.T, h.s); h.x = x; h.z = z; h.y = groundH(x, z); if(h.walk) h.h = Math.atan2(dx*h.dir, dz*h.dir);
+    h.pose = h.poseT > 0 ? (h.flashT > 0 ? 2 : 1) : 0; }
+  // scheduled answers: moos coming back from the herd, bonjours, camera flashes
+  for(let i = game.timers.length - 1; i >= 0; i--) if(game.t >= game.timers[i].at){ const f = game.timers[i].fn; game.timers.splice(i, 1); f(); }
+  // what she is standing on, or in
+  const on = p.on;
+  if(on && on.paint && !p.air && !on.visited){ on.visited = true; game.carTops++; award(30, 'on the car! +30', p.x, p.y + 2.4, p.z, '#ffd24a'); }
+  if(on && on.paint && on.moving && on.sp > 1 && !p.air){ game.surfT += dt; if(game.surfT >= 1){ game.surfT -= 1; award(8, 'car surfing +8', p.x, p.y + 2.4, p.z, '#9fd8ff'); } }
+  if(on && on.wh && !p.air && p.y > on.gy + on.wh + .25 && !on.visited){ on.visited = true; if(on.kind) game.roofs++;
+    award(30, on.kind ? 'on the buron roof! +30' : 'on the chalet roof! +30', p.x, p.y + 2.4, p.z, '#ffd24a'); }
+  if(p.wetNow && !p.wet && p.wetCd <= 0){ game.splashes++; p.wetCd = 1.5; splash(); award(5, 'splash! +5', p.x, p.y + 1.8, p.z, '#8fd0ff'); }
+  p.wet = p.wetNow; p.wetCd -= dt;
+  if(!game.plomb && Math.hypot(p.x - 290, p.z - 260) < 26 && p.y > 140){ game.plomb = true; game.summits++; award(150, 'Plomb du Cantal! +150', p.x, p.y + 3, p.z, '#ffffff'); fanfare(); }
+  if(!game.griou && Math.hypot(p.x + 300, p.z + 280) < 12 && p.y > 114){ game.griou = true; game.summits++; award(150, 'Puy Griou! +150', p.x, p.y + 3, p.z, '#ffffff'); fanfare(); }
+  checkQuests();
+  // the sonnaille rings with her stride
+  if(Math.floor(p.ph/Math.PI) !== Math.floor((p.ph - Math.hypot(p.vx, p.vz)*dt*3.4)/Math.PI) && p.walk > .2 && Math.random() < .6) bell(.035);
+  if(game.t >= DAY) endDay();
+}
+function endDay(){
+  game.state = 'over';
+  let best = 0; try { best = +localStorage.getItem('estive-best') || 0; if(game.score > best) localStorage.setItem('estive-best', String(game.score)); } catch(e){}
+  $('oS').textContent = game.score;
+  const done = game.quests.filter(q => q.done).length;
+  $('oL').textContent = `${game.eaten} gentians · ${game.cepes} cèpes · ${game.flips} backflips · ${done}/${game.quests.length} challenges · ` + (game.score > best ? 'a new best day' : `best day ${best}`);
+  $('over').hidden = false; setTimeout(() => $('again').focus(), 50);
+}
+function sunNow(){
+  const f = clamp(game.t/DAY, 0, 1), az = -.95 + f*2.2, el = .3 + .8*Math.sin(Math.PI*(.12 + .76*f));
+  const s = [Math.sin(az)*Math.cos(el), Math.sin(el), Math.cos(az)*Math.cos(el)];
+  const warm = smooth(.72, 1, f) + (1 - smooth(0, .12, f))*.25;
+  return {s, col: [1, 1 - .18*warm, 1 - .42*warm], f}; }
+let last = performance.now(), fps = 60, slow = 0, miniDirty = false;
+function frame(now){
+  const dt = Math.min(.05, (now - last)/1000); last = now; fps = fps*.95 + (1/Math.max(dt, 1e-3))*.05;
+  slow = fps < 24 ? slow + dt : 0; if(slow > 4 && cssCell < 11 && !window.__noAuto){ cssCell++; setupGrid(); slow = 0; }
+  if(game.state === 'play') update(dt);
+  const p = cows[0];
+  cam.yaw += (cam.yawT - cam.yaw)*Math.min(1, dt*6); cam.pitch += (cam.pitchT - cam.pitch)*Math.min(1, dt*6);
+  const lead = .6;
+  cam.x += (p.x + p.vx*lead - cam.x)*Math.min(1, dt*3); cam.z += (p.z + p.vz*lead - cam.z)*Math.min(1, dt*3); cam.y += (p.y - cam.y)*Math.min(1, dt*3);
+  render(now/1000);
+  if(Math.floor(now/120) !== Math.floor((now - dt*1000)/120)) hud();
+  requestAnimationFrame(frame);
+}
+function render(time){
+  const G = grid, B = camBasis(), sun = sunNow();
+  // scene into the G-buffer: 2 x 3 samples per character cell
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbG); gl.viewport(0, 0, G.cols*2, G.rows*3);
+  gl.useProgram(progScene);
+  const P = progScene;
+  gl.uniform2f(loc(P, 'uSamplePx'), G.cw/2, G.ch/3); gl.uniform2f(loc(P, 'uScreen'), G.cols*G.cw, G.rows*G.ch);
+  gl.uniform1f(loc(P, 'uScale'), cam.scale*G.dpr);
+  gl.uniform3f(loc(P, 'uCamC'), cam.x, cam.y + .8, cam.z); gl.uniform3fv(loc(P, 'uCamF'), B.F); gl.uniform3fv(loc(P, 'uCamR'), B.R); gl.uniform3fv(loc(P, 'uCamU'), B.U);
+  gl.uniform1f(loc(P, 'uTime'), time); gl.uniform1f(loc(P, 'uDay'), sun.f);
+  gl.uniform3fv(loc(P, 'uSun'), sun.s); gl.uniform3fv(loc(P, 'uSunCol'), sun.col);
+  gl.uniform1f(loc(P, 'uHalf'), HALF); gl.uniform1f(loc(P, 'uTreeN'), TREEN); gl.uniform1f(loc(P, 'uGentN'), GENTN);
+  const near = blds.filter(b => Math.hypot(b.x - cam.x, b.z - cam.z) < 140).slice(0, 16);
+  gl.uniform1i(loc(P, 'uBN'), near.length);
+  if(near.length){ gl.uniform4fv(loc(P, 'uBld'), near.flatMap(b => [b.x, b.z, b.rot, b.kind])); gl.uniform4fv(loc(P, 'uBldS'), near.flatMap(b => [b.hw, b.hl, b.wh, b.gy])); }
+  gl.uniform4f(loc(P, 'uLift'), liftA[0], liftA[1], liftB[0], liftB[1]); gl.uniform1i(loc(P, 'uPN'), PN); gl.uniform1fv(loc(P, 'uPyl'), pyl);
+  gl.uniform1f(loc(P, 'uChairPh'), (time*.018) % 1);
+  const vis = cows.filter(c => Math.hypot(c.x - cam.x, c.z - cam.z) < 120).slice(0, 14);
+  gl.uniform1i(loc(P, 'uCN'), vis.length);
+  gl.uniform4fv(loc(P, 'uCow'), vis.flatMap(c => [c.x, c.y, c.z, c.h]));
+  gl.uniform4fv(loc(P, 'uCowB'), vis.flatMap(c => [c.ph, c.eatT > 0 ? Math.sin(Math.min(1, (.45 - c.eatT)/.45)*Math.PI) : 0, c.walk + (c.air ? 2 : 0), c.kind]));
+  gl.uniform4fv(loc(P, 'uCowC'), vis.flatMap(c => [c.flip || 0, c.pitch || 0, 0, 0]));
+  const pl = cows[0]; gl.uniform3f(loc(P, 'uPlayer'), pl.x, pl.y + .9, pl.z);
+  const visK = cars.filter(c => Math.hypot(c.x - cam.x, c.z - cam.z) < 110).slice(0, 12);
+  gl.uniform1i(loc(P, 'uKN'), visK.length);
+  if(visK.length){ gl.uniform4fv(loc(P, 'uCar'), visK.flatMap(c => [c.x, c.y, c.z, c.h])); gl.uniform4fv(loc(P, 'uCarB'), visK.flatMap(c => [...c.paint, 0])); }
+  const visH = hikers.filter(h => Math.hypot(h.x - cam.x, h.z - cam.z) < 110).slice(0, 10);
+  gl.uniform1i(loc(P, 'uHN'), visH.length);
+  if(visH.length){ gl.uniform4fv(loc(P, 'uHik'), visH.flatMap(h => [h.x, h.y, h.z, h.h])); gl.uniform4fv(loc(P, 'uHikB'), visH.flatMap(h => [h.ph, h.walk, h.jk, h.pose])); }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texMap); gl.uniform1i(loc(P, 'uMap'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texTrees); gl.uniform1i(loc(P, 'uTrees'), 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texGent); gl.uniform1i(loc(P, 'uGent'), 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texBrook); gl.uniform1i(loc(P, 'uBrook'), 3);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // cells: shape-matched glyphs, depth-edge strokes, cables drawn over the top
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbC); gl.viewport(0, 0, G.cols, G.rows);
+  gl.useProgram(progCells); const C = progCells;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gCol); gl.uniform1i(loc(C, 'uCol'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gGeo); gl.uniform1i(loc(C, 'uGeo'), 1);
+  gl.uniform2i(loc(C, 'uCells'), G.cols, G.rows); gl.uniform2f(loc(C, 'uCellPx'), G.cw, G.ch); gl.uniform1f(loc(C, 'uTime'), time);
+  gl.uniform1i(loc(C, 'uN'), PAL.length);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texGlyph); gl.uniform1i(loc(C, 'uGlyph'), 2);
+  gl.uniform1iv(loc(C, 'uTrail'), [...".,:'"].map(gi)); gl.uniform1i(loc(C, 'uCap'), gi('n')); gl.uniform1iv(loc(C, 'uRock'), [...".,:;=+#%"].map(gi));
+  gl.uniform1iv(loc(C, 'uStroke'), [gi('|'), gi('-'), gi('/'), gi('\\'), gi('_')]);
+  gl.uniform1i(loc(C, 'uStar'), gi('*')); gl.uniform1i(loc(C, 'uWave'), gi('~')); gl.uniform1i(loc(C, 'uDot'), gi('.')); gl.uniform1i(loc(C, 'uColon'), gi(':'));
+  for(const [n, ch] of [['uFir', '^'], ['uFirA', 'A'], ['uBeechA', '@'], ['uBeechB', '&'], ['uBeechC', 'o'], ['uWallA', '#'], ['uWallB', '=']]) gl.uniform1i(loc(C, n), gi(ch));
+  gl.uniform1iv(loc(C, 'uLeaf'), [...'vVW'].map(gi)); gl.uniform1i(loc(C, 'uLetA'), gi('i')); gl.uniform1i(loc(C, 'uLetB'), gi('%')); gl.uniform1i(loc(C, 'uLetC'), gi('8'));
+  gl.uniform1iv(loc(C, 'uGrass'), [...".,',:;vvwW"].map(gi)); gl.uniform1iv(loc(C, 'uCurl'), [...".,:;~=%&8@"].map(gi));
+  const segA = [], segB = [];
+  const t0 = time*.018 % 1;
+  for(let side = -1; side <= 1 && segA.length < 47*4; side += 2){
+    const ax = liftB[0] - liftA[0], az = liftB[1] - liftA[1], nx = -az/liftL, nz = ax/liftL;
+    for(let k = 0; k < PN - 1; k++){
+      const pts = [];
+      for(let q = 0; q <= 1; q++){ const f = (k + q)/(PN - 1); const x = liftA[0] + ax*f + nx*1.4*side, z = liftA[1] + az*f + nz*1.4*side;
+        const [sx, sy, dz] = project(x, pyl[k + q] + 8.8, z, B); pts.push([(sx - G.off[0])/G.cw, (sy - G.off[1])/G.ch, dz + 700 - 0]); }
+      if(pts.some(([x, y]) => x > -20 && x < G.cols + 20 && y > -20 && y < G.rows + 20) && segA.length < 47*4){
+        segA.push(pts[0][0], pts[0][1], pts[0][2], 0); segB.push(pts[1][0], pts[1][1], pts[1][2], 0); }
+    } }
+  gl.uniform1i(loc(C, 'uSegN'), segA.length/4);
+  if(segA.length){ gl.uniform4fv(loc(C, 'uSegA'), segA); gl.uniform4fv(loc(C, 'uSegB'), segB); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // screen: glyphs from the atlas, tinted, with glow
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, G.W, G.H);
+  gl.useProgram(progScreen); const X = progScreen;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cTex); gl.uniform1i(loc(X, 'uCell'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, glowTex); gl.uniform1i(loc(X, 'uGlow'), 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texAtlas); gl.uniform1i(loc(X, 'uAtlas'), 2);
+  gl.uniform2f(loc(X, 'uCellPx'), G.cw, G.ch); gl.uniform2f(loc(X, 'uOff'), G.off[0], G.off[1]);
+  gl.uniform2f(loc(X, 'uAtlasSize'), G.atlasSize[0], G.atlasSize[1]); gl.uniform2i(loc(X, 'uCells'), G.cols, G.rows);
+  gl.uniform1f(loc(X, 'uFade'), game.state === 'over' ? .45 : 1);
+  if(!miniTex) miniTex = tex(352, 352, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, miniTex); gl.uniform1i(loc(X, 'uMini'), 3);
+  if(miniDirty){ gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, mapC); miniDirty = false; }
+  { const d = G.dpr, coarse = matchMedia('(pointer:coarse)').matches, sz = (coarse ? 120 : 176)*d;
+    gl.uniform4f(loc(X, 'uMiniR'), G.W - 14*d - sz, coarse ? G.H - 44*d - sz : 14*d, cows.length ? sz : 0, Math.max(1, Math.round(d))); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function hud(){
+  if(!cows.length) return;
+  const p = cows[0]; const f = clamp(game.t/DAY, 0, 1), mins = 480 + f*720;
+  $('hG').textContent = game.eaten; $('hM').textContent = game.cepes; $('hS').textContent = game.score;
+  $('hC').textContent = game.t - game.lastEat < 2.6 && game.combo > 1 ? `combo ×${game.combo}` : '';
+  $('hA').textContent = Math.round(1160 + p.y*4.6).toLocaleString('en');   // heights are drawn squashed; the readout is true to the Cantal
+  $('hT').textContent = `${String(Math.floor(mins/60)).padStart(2, '0')}:${String(Math.floor(mins % 60)).padStart(2, '0')}`;
+  drawMap(); miniDirty = true; drawQuests();
+}
+function start(){
+  if(!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ AC = null; } }
+  if(AC && AC.state === 'suspended') AC.resume();
+  newDay(); game.state = 'play'; $('intro').hidden = true; $('over').hidden = true; bell(.06);
+  cv.tabIndex = -1; cv.focus({preventScroll: true});
+}
+$('go').addEventListener('click', start); $('again').addEventListener('click', start);
+addEventListener('resize', () => { if(gl) setupGrid(); });
+document.addEventListener('visibilitychange', () => { if(document.hidden && game.state === 'play') game.state = 'pause'; });
+window.__estive = {game, cows, cars, hikers, cam, keys, start, jump: () => { wantJump = true; }, moo: () => { wantMoo = true; }, setGallop: v => { gallop = v; }, setCell: v => { cssCell = v; setupGrid(); }, fps: () => fps, gentTotal, cepeTotal, BROOKS, TRAILS, SPAWN, support, solid, groundH, GENT, brookD, trailD, mapAt, treeAt, baseH, blds};
+if(gl){
+  const boot = () => { try { initGL(); } catch(e){ console.error(e); $('nogl').hidden = false; $('nogl').firstElementChild.textContent = 'Could not start the renderer: ' + e.message; return; }
+    newDay(); requestAnimationFrame(t => { last = t; frame(t); }); };
+  (document.fonts && document.fonts.load ? Promise.race([document.fonts.load('16px "JetBrains Mono"'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve()).then(boot, boot);
+}
+}</script>
+</body>
+</html>
