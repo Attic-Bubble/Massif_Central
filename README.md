@@ -2,6 +2,8 @@
 
 **▶ Live demo: <https://attic-bubble.github.io/Massif_Central/>** (desktop Chrome or Edge with WebGPU)
 
+**▶ Play Estive au Lioran, the ASCII cow game: <https://attic-bubble.github.io/Massif_Central/estive/>** (any browser with WebGL 2, desktop or phone)
+
 An explorable 3D landscape inspired by the **Monts du Cantal** in France's Massif Central, on an early-autumn
 morning: an eroded stratovolcano with radiating glacial valleys, beech–fir forests turning gold and copper,
 spruce plantations, high pastures, morning fog lying in the valleys, and an abandoned stone **buron** on the
